@@ -20,6 +20,7 @@ import { API_URL } from "../../api/config";
 
 
 const Home = () => {
+  const [searchTerm, setSearchTerm] = useState("");
   const [jobs, setJobs] = useState([]);
   useEffect(() => {
 
@@ -91,10 +92,12 @@ const Home = () => {
               <input
                 type="text"
                 placeholder="Search jobs, skills..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
               />
 
               <Link
-                to="/jobs"
+                to={`/jobs?search=${encodeURIComponent(searchTerm)}`}
                 className="primary-btn"
               >
                 Search Jobs
@@ -165,8 +168,7 @@ const Home = () => {
                 <img
                   className="job-logo"
                   src={
-                    job.logo_url ||
-                    "https://cdn-icons-png.flaticon.com/512/5968/5968705.png"
+                    job.logo_url
                   }
                   alt={job.company_name}
                 />

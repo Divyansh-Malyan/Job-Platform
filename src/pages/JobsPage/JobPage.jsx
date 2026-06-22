@@ -5,20 +5,30 @@ import Tesla from "../../assets/tesla.svg";
 import McDonalds from "../../assets/Mcdi.svg";
 import Apple from "../../assets/Apple.svg";
 import { getJobs } from "../../api/jobApi";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { API_URL } from "../../api/config";
 import { Riple } from "react-loading-indicators";
 
+
 const JobPage = () => {
   const navigate = useNavigate();
+
+  const [searchParams] = useSearchParams();
+  const urlSearch = searchParams.get("search") || "";
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   // const [locationFilter, setLocationFilter] = useState("");
   const [jobTypes, setJobTypes] = useState([]);
   const [experienceLevels, setExperienceLevels] = useState([]);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState(urlSearch);
   const [selectedLocation, setSelectedLocation] = useState("");
   const [sortBy, setSortBy] = useState("latest");
+
+  useEffect(() => {
+
+    setSearchTerm(urlSearch);
+
+  }, [urlSearch]);
 
   useEffect(() => {
 
@@ -64,14 +74,29 @@ const JobPage = () => {
   const filteredJobs = [...jobs]
     .filter((job) => {
 
+      const query =
+        searchTerm.toLowerCase().trim();
+
       const matchesSearch =
-        !searchTerm ||
+        !query ||
         job.role
           ?.toLowerCase()
-          .includes(searchTerm.toLowerCase()) ||
+          .includes(query) ||
+
         job.company_name
           ?.toLowerCase()
-          .includes(searchTerm.toLowerCase());
+          .includes(query) ||
+
+        job.skills_required
+          ?.toLowerCase()
+          .includes(query) ||
+
+        job.location_job
+          ?.toLowerCase()
+          .includes(query);
+      job.description_job
+        ?.toLowerCase()
+        .includes(query)
 
       const matchesLocation =
         !selectedLocation ||
@@ -332,67 +357,78 @@ const JobPage = () => {
 
           <div className="jobs-list">
 
-            {filteredJobs.map((job) => (
+            {filteredJobs.length === 0 ? (
 
-              <div className="job-card" key={job.id}>
+              <div className="no-jobs">
+                <h2>No jobs found</h2>
+                <p>Try another keyword or filter.</p>
+              </div>
 
-                <div className="job-top">
-                  <span className="job-time">
-                    New
-                  </span>
-                </div>
+            ) : (
 
-                <div className="job-middle">
+              filteredJobs.map((job) => (
 
-                  <div className="job-info">
+                <div className="job-card" key={job.id}>
 
-                    <img
-                      src={
-                        job.logo_url ||
-                        "https://cdn-icons-png.flaticon.com/512/5969/5969120.png"
-                      }
-                      alt={job.company_name}
-                      className="job-logo"
-                    />
+                  <div className="job-top">
+                    <span className="job-time">
+                      New
+                    </span>
+                  </div>
 
-                    <div>
-                      <h3>{job.role}</h3>
-                      <h5 className="comp_name">{job.company_name}</h5>
-                      <p>
-                        {
-                          job.description_job?.length > 180
-                            ? `${job.description_job.slice(0, 180)}...`
-                            : job.description_job
+                  <div className="job-middle">
+
+                    <div className="job-info">
+
+                      <img
+                        src={
+                          job.logo_url ||
+                          "https://cdn-icons-png.flaticon.com/512/5969/5969120.png"
                         }
-                      </p>
+                        alt={job.company_name}
+                        className="job-logo"
+                      />
+
+                      <div>
+                        <h3>{job.role}</h3>
+                        <h5 className="comp_name">
+                          {job.company_name}
+                        </h5>
+
+                        <p>
+                          {
+                            job.description_job?.length > 180
+                              ? `${job.description_job.slice(0, 180)}...`
+                              : job.description_job
+                          }
+                        </p>
+                      </div>
+
                     </div>
+
+                    <button
+                      className="details-btn"
+                      onClick={() =>
+                        navigate(`/jobdetail/${job.id}`)
+                      }
+                    >
+                      Job Details
+                    </button>
 
                   </div>
 
-                  <button
-                    className="details-btn"
-                    onClick={() => navigate(`/jobdetail/${job.id}`)}
-                  >
-                    Job Details
-                  </button>
+                  <div className="job-tags">
+                    <span>{job.job_type}</span>
+                    <span>{job.salary}</span>
+                    <span>{job.location_job}</span>
+                    <span>{job.exp_required}</span>
+                  </div>
 
                 </div>
 
-                <div className="job-tags">
+              ))
 
-                  <span>{job.job_type}</span>
-
-                  <span>{job.salary}</span>
-
-                  <span>{job.location_job}</span>
-
-                  <span>{job.exp_required}</span>
-
-                </div>
-
-              </div>
-
-            ))}
+            )}
 
           </div>
 
