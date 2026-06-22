@@ -17,9 +17,11 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import useUserStore from "../../store/userStore";
 import { API_URL } from "../../api/config";
+import { Link, useNavigate } from "react-router-dom";
 
 
 const Home = () => {
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
   const [jobs, setJobs] = useState([]);
   useEffect(() => {
@@ -87,7 +89,15 @@ const Home = () => {
 
           ) : (
 
-            <div className="hero-search">
+            <form
+              className="hero-search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                navigate(
+                  `/jobs?search=${encodeURIComponent(searchTerm)}`
+                );
+              }}
+            >
 
               <input
                 type="text"
@@ -96,14 +106,14 @@ const Home = () => {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
 
-              <Link
-                to={`/jobs?search=${encodeURIComponent(searchTerm)}`}
+              <button
+                type="submit"
                 className="primary-btn"
               >
                 Search Jobs
-              </Link>
+              </button>
 
-            </div>
+            </form>
 
           )
         }

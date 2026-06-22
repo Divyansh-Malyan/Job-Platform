@@ -78,13 +78,14 @@
   padding: 12px;
 
   border-radius: 10px;
-  border: none;
+  border: solid 1px #ddd;
 
   outline: none;
 }
 
 .filter-section label {
-  display: block;
+  display: flex;
+  align-items: center;
 
   margin-bottom: 12px;
 

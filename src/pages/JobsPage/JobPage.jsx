@@ -76,27 +76,14 @@ const JobPage = () => {
 
       const query =
         searchTerm.toLowerCase().trim();
-
-      const matchesSearch =
+        
+        const matchesSearch =
         !query ||
-        job.role
-          ?.toLowerCase()
-          .includes(query) ||
-
-        job.company_name
-          ?.toLowerCase()
-          .includes(query) ||
-
-        job.skills_required
-          ?.toLowerCase()
-          .includes(query) ||
-
-        job.location_job
-          ?.toLowerCase()
-          .includes(query);
-      job.description_job
-        ?.toLowerCase()
-        .includes(query)
+        job.role?.toLowerCase().includes(query) ||
+        job.company_name?.toLowerCase().includes(query) ||
+        job.skills_required?.toLowerCase().includes(query) ||
+        job.location_job?.toLowerCase().includes(query) ||
+        job.description_job?.toLowerCase().includes(query);
 
       const matchesLocation =
         !selectedLocation ||
