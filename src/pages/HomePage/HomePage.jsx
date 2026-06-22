@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import "./HomePage.css";
 import Spotify from "../../assets/Spotify.svg";
 import Asana from "../../assets/Asana.svg";
@@ -17,7 +17,7 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import useUserStore from "../../store/userStore";
 import { API_URL } from "../../api/config";
-import useNavigate from "react-router-dom";
+
 
 
 const Home = () => {
