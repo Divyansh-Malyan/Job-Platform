@@ -17,7 +17,7 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import useUserStore from "../../store/userStore";
 import { API_URL } from "../../api/config";
-import { Link, useNavigate } from "react-router-dom";
+import useNavigate from "react-router-dom";
 
 
 const Home = () => {
