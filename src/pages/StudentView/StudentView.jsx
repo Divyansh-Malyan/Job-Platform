@@ -1,5 +1,6 @@
+import toast from "react-hot-toast";
+import { protectedResume } from "../../utils/uploadFiles";
 import React from "react";
-import "./StudentView.css";
 import { useEffect, useState } from "react";
 import "./StudentView.css";
 import ProfilePic from "../../assets/profile.jpg";
@@ -16,8 +17,9 @@ const StudentView = () => {
 
     const applicationId =
         location.state?.applicationId;
-    const currentStatus =
-        location.state?.status;
+    const [updatedApplication, setUpdatedApplication] = useState(null);
+    const currentStatus = updatedApplication && updatedApplication.id === applicationId
+        ? updatedApplication.status : location.state?.status;
 
     const [student, setStudent] = useState(null);
     const [skills, setSkills] = useState([]);
@@ -29,38 +31,28 @@ const StudentView = () => {
         useState(true);
 
     useEffect(() => {
-
-        fetchStudent();
-
-    }, [studentId]);
-
-    const fetchStudent = async () => {
-
-        try {
-
-            const data =
-                await getStudentById(
-                    studentId
+        if (!studentId) return;
+        let active = true;
+        async function load() {
+            try {
+                const data = await getStudentById(studentId);
+                if (!active) return;
+                setStudent(data.student);
+                setSkills(data.skills || []);
+                setProjects(data.projects || []);
+                setExperience(
+                    data.experience || []
                 );
-
-            setStudent(data.student);
-            setSkills(data.skills || []);
-            setProjects(data.projects || []);
-            setExperience(
-                data.experience || []
-            );
-            setEmail(data.email || "");
-
-        } catch (error) {
-
-            console.error(error);
-
-        } finally {
-
-            setLoading(false);
-
+                setEmail(data.email || "");
+            } catch {
+                if (active) setStudent(null);
+            } finally {
+                if (active) setLoading(false);
+            }
         }
-    };
+        load();
+        return () => { active = false; };
+    }, [studentId]);
 
     if (loading) {
         return (
@@ -86,12 +78,11 @@ const StudentView = () => {
                 "Accepted"
             );
 
+            setUpdatedApplication({ id: applicationId, status: "Accepted" });
             alert("Application Accepted");
 
-        } catch (error) {
-
-            console.error(error);
-
+        } catch {
+            toast.error("Unable to complete the request.");
         }
 
     };
@@ -105,12 +96,11 @@ const StudentView = () => {
                 "Rejected"
             );
 
+            setUpdatedApplication({ id: applicationId, status: "Rejected" });
             alert("Application Rejected");
 
-        } catch (error) {
-
-            console.error(error);
-
+        } catch {
+            toast.error("Unable to complete the request.");
         }
 
     };
@@ -124,12 +114,11 @@ const StudentView = () => {
                 "Shortlisted"
             );
 
+            setUpdatedApplication({ id: applicationId, status: "Shortlisted" });
             alert("Application Shortlisted");
 
-        } catch (error) {
-
-            console.error(error);
-
+        } catch {
+            toast.error("Unable to complete the request.");
         }
 
     };
@@ -169,7 +158,7 @@ const StudentView = () => {
                 <div className="recruiter-actions">
 
                     {
-                        student.resume_url ? (
+                        protectedResume(student.resume_url) ? (
 
                             <a
                                 href={student.resume_url}
@@ -193,7 +182,7 @@ const StudentView = () => {
                     }
 
                     {
-                        currentStatus?.toLowerCase() === "pending" && (
+                        applicationId && currentStatus?.toLowerCase() === "pending" && (
                             <>
                                 <button
                                     className="accept-btn"

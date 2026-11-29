@@ -15,41 +15,29 @@ const RecruiterProfile = () => {
     const [loading, setLoading] = useState(true);
     const userProfile =
         useUserStore((state) => state.profile);
+    const accountId = userProfile?.id;
     useEffect(() => {
-
-        if (!userProfile?.id) return;
-
-        fetchProfile();
-
-    }, [userProfile]);
-
-    const fetchProfile = async () => {
-
-        try {
-
-            const data =
-                await getRecruiterProfile(
-                    userProfile.id
-                );
-
-            setProfile({
-                ...data.recruiter,
-                ...data.company
-            });
-
-        } catch (error) {
-
-            console.error(error);
-
-        } finally {
-
-            setLoading(false);
-
+        if (!accountId) return;
+        let active = true;
+        async function load() {
+            try {
+                const data = await getRecruiterProfile(accountId);
+                if (!active) return;
+                setProfile({
+                    ...data.recruiter,
+                    ...data.company
+                });
+            } catch {
+                if (active) setProfile(null);
+            } finally {
+                if (active) setLoading(false);
+            }
         }
+        load();
+        return () => { active = false; };
+    }, [accountId]);
 
-    };
-
-    if (loading) {
+    if (loading && accountId) {
         return (
             <div className="jobs-loader">
                 <Riple

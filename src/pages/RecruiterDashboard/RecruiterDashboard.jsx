@@ -19,37 +19,25 @@ const RecruiterDashboard = () => {
   const [loading, setLoading] =
     useState(true);
 
+  const userId = user?.id;
   useEffect(() => {
-
-    const fetchDashboard = async () => {
-
+    if (!userId) return;
+    let active = true;
+    async function loadDashboard() {
       try {
-
-        const data =
-          await getRecruiterDashboard(
-            user.id
-          );
-
-        setDashboardData(data);
-
-      } catch (error) {
-
-
+        const data = await getRecruiterDashboard(userId);
+        if (active) setDashboardData(data);
+      } catch {
+        if (active) setDashboardData(null);
       } finally {
-
-        setLoading(false);
-
+        if (active) setLoading(false);
       }
-
-    };
-
-    if (user) {
-      fetchDashboard();
     }
+    loadDashboard();
+    return () => { active = false; };
+  }, [userId]);
 
-  }, [user]);
-
-  if (loading) {
+  if (loading && userId) {
     return (
       <div className="jobs-loader">
         <Riple
@@ -73,8 +61,6 @@ const RecruiterDashboard = () => {
   const recentJobs =
     dashboardData?.jobs || [];
 
-  const applications =
-    dashboardData?.recentApplications || [];
 
   return (
 

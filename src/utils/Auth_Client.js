@@ -1,184 +1,118 @@
-import supabase from "./supabase_client";
+import axios from "axios";
+import { API_URL } from "../api/config";
 
-const login = async (email, password) => {
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
+const authUrl = `${API_URL}/auth`;
 
-  if (error) {
-    return { success: false, message: error.message };
+function failure(error, fallback) {
+  const message = error.response?.data?.message;
+  return { success: false, message: typeof message === "string" ? message : fallback };
+}
+
+export async function sessionUser({ renew = false, signal } = {}) {
+  let { data } = await axios.get(`${authUrl}/get-session`, { signal });
+  if (renew && data?.needsRefresh) {
+    ({ data } = await axios.post(`${authUrl}/get-session`, {}, { signal }));
   }
+  if (data === null || data === "") return null;
+  if (!data?.user?.id) throw new Error("Invalid session response");
+  return data.user;
+}
 
-  return { success: true, user: data.user };
-};
-
-const signup = async (
-  name,
-  email,
-  password,
-  role,
-  companyName
-) => {
-
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-  });
-
-  if (error) {
-    return {
-      success: false,
-      message: error.message,
-    };
+export async function currentAccount(signal) {
+  const user = await sessionUser({ renew: true, signal });
+  if (!user) return null;
+  const { data } = await axios.get(`${API_URL}/users/me`, { signal });
+  if (!data?.success || data.user?.id !== user.id ||
+      typeof data.registrationCompleted !== "boolean" ||
+      (data.registrationCompleted && !data.profile?.role)) {
+    throw new Error("Unable to verify account");
   }
+  return data;
+}
 
-  const user = data.user;
-
-  if (!user) {
-    return {
-      success: false,
-      message: "Signup failed",
-    };
+export async function login(email, password) {
+  try {
+    const { data } = await axios.post(`${authUrl}/sign-in/email`, { email, password });
+    if (!data?.user?.id) return { success: false, message: "Unable to confirm login" };
+    return { success: true, user: data.user };
+  } catch (error) {
+    return failure(error, "Login failed. Please try again.");
   }
+}
 
-  // ---------------- USER TABLE ----------------
-
-  const { error: userError } = await supabase
-    .from("User")
-    .insert([
-      {
-        user_id: user.id,
-        email,
-        role,
-      },
-    ]);
-
-  if (userError) {
-
-    return {
-      success: false,
-      message: userError.message,
-    };
-  }
-
-  // ---------------- STUDENT SIGNUP ----------------
-
-  if (role === "candidate") {
-
-    const { error: studentError } = await supabase
-      .from("Students")
-      .insert([
-        {
-          user_student_id: user.id,
-          name,
-        },
-      ]);
-
-    if (studentError) {
-
-
-      return {
-        success: false,
-        message: studentError.message,
-      };
+export async function completeRegistration(userId, role, companyName) {
+  try {
+    const user = await sessionUser();
+    if (!user || user.id !== userId) {
+      return { success: false, message: "Please log in to complete registration." };
     }
-  }
-
-  // ---------------- RECRUITER SIGNUP ----------------
-
-  if (role === "recruiter") {
-
-    // Create Company
-
-    const {
-      data: company,
-      error: companyError,
-    } = await supabase
-      .from("Company")
-      .insert([
-        {
-          company_name: companyName,
-        },
-      ])
-      .select()
-      .single();
-
-    if (companyError) {
-
-
-      return {
-        success: false,
-        message: companyError.message,
-      };
+    const { data } = await axios.post(`${API_URL}/users/complete-registration`, { role, companyName });
+    if (!data?.success || data.user?.user_id !== userId || !data.profile) {
+      return { success: false, message: "Unable to confirm registration" };
     }
-
-    // Create Recruiter
-
-    const { error: recruiterError } = await supabase
-      .from("Recruiters")
-      .insert([
-        {
-          id: user.id,
-          name,
-          company_id: company.comp_id,
-        },
-      ]);
-
-    if (recruiterError) {
-
-      return {
-        success: false,
-        message: recruiterError.message,
-      };
-    }
+    return { success: true, user };
+  } catch (error) {
+    return failure(error, "Unable to complete registration. Please try again.");
   }
+}
 
-  return {
-    success: true,
-    user,
-  };
-};
+export async function signup(name, email, password, role, companyName) {
+  try {
+    const { data } = await axios.post(`${authUrl}/sign-up/email`, { name, email, password });
+    if (!data?.user?.id) return { success: false, message: "Unable to confirm signup" };
+    return await completeRegistration(data.user.id, role, companyName);
+  } catch (error) {
+    return failure(error, "Signup failed. Please try again.");
+  }
+}
 
-const logout = async () => {
+export async function logout() {
+  try {
+    const { data } = await axios.post(`${authUrl}/sign-out`, { disableRedirect: true });
+    if (!data?.success || await sessionUser()) {
+      return { success: false, message: "Unable to confirm logout. Please try again." };
+    }
+    return { success: true };
+  } catch (error) {
+    return failure(error, "Logout failed. Please try again.");
+  }
+}
 
-  const { error } = await supabase.auth.signOut();
+export async function loginWithGoogle() {
+  try {
+    const { data } = await axios.post(`${authUrl}/sign-in/social`, {
+      provider: "google",
+      callbackURL: window.location.origin + "/google-return",
+      errorCallbackURL: window.location.origin + "/login",
+      disableRedirect: true,
+    });
+    const target = new URL(data.url);
+    if (target.origin !== "https://accounts.google.com") throw new Error();
+    window.location.assign(target.href);
+    return { success: true };
+  } catch {
+    return { success: false, message: "Unable to start Google sign-in. Please try again." };
+  }
+}
 
-  if (error) {
+export async function requestPasswordReset(email) {
+  try {
+    const { data } = await axios.post(authUrl + "/request-password-reset", { email: email.trim() });
+    return { success: data?.status === true };
+  } catch (error) {
+    return { success: false, limited: error.response?.status === 429 };
+  }
+}
+
+export async function resetPassword(token, newPassword) {
+  try {
+    const { data } = await axios.post(authUrl + "/reset-password", { token, newPassword });
+    return { success: data?.status === true };
+  } catch (error) {
     return {
       success: false,
-      message: error.message,
+      expired: error.response?.data?.code === "INVALID_TOKEN",
+      limited: error.response?.status === 429,
     };
   }
-
-  return {
-    success: true,
-  };
-};
-
-const loginWithGoogle = async () => {
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo: window.location.origin,
-    },
-  });
-
-  if (error) {
-    return {
-      success: false,
-      message: error.message,
-    };
-  }
-
-  return {
-    success: true,
-  };
-};
-
-export {
-  login,
-  signup,
-  logout,
-  loginWithGoogle
-};
+}

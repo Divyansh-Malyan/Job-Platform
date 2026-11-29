@@ -1,192 +1,93 @@
 import { create } from "zustand";
-import supabase from "../utils/supabase_client";
+import { currentAccount, logout } from "../utils/Auth_Client";
+import { updateStudentProfile } from "../api/studentApi";
 
-const useUserStore = create((set) => ({
-  user: null,
-  profile: null,
+const guest = { user: null, profile: null, registrationPending: false };
+let request;
+let pending;
+
+function cancelInitialization() {
+  request?.abort();
+  request = undefined;
+  pending = undefined;
+}
+
+// Preserve references on background checks so profile forms don't reload mid-edit.
+function retainEqual(previous, next) {
+  return JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
+}
+
+const useUserStore = create((set, get) => ({
+  ...guest,
   loading: true,
 
-  // ---------------- INITIALIZE USER ----------------
-  initializeUser: async () => {
-    set({ loading: true });
+  initializeUser: ({ fresh = false } = {}) => {
+    if (fresh) {
+      cancelInitialization();
+      set({ ...guest, loading: true });
+    }
+    if (pending) return pending;
 
-const { data } = await supabase.auth.getUser();
-const user = data?.user;
-
-if (!user) {
-  set({
-    user: null,
-    profile: null,
-    loading: false,
-  });
-
-  return;
-}
-
-// ---------------- TRY STUDENT ----------------
-
-const { data: studentProfile } = await supabase
-  .from("Students")
-  .select("*")
-  .eq("user_student_id", user.id)
-  .maybeSingle();
-
-if (studentProfile) {
-  set({
-    user,
-    profile: {
-      ...studentProfile,
-      role: "student",
-    },
-    loading: false,
-  });
-
-  return;
-}
-
-// ---------------- TRY RECRUITER ----------------
-
-const { data: recruiterProfile } = await supabase
-  .from("Recruiters")
-  .select("*")
-  .eq("id", user.id)
-  .maybeSingle();
-
-if (recruiterProfile) {
-  set({
-    user,
-    profile: {
-      ...recruiterProfile,
-      role: "recruiter",
-    },
-    loading: false,
-  });
-
-  return;
-}
-
-// ---------------- FIRST GOOGLE LOGIN ----------------
-// Auto-create Candidate profile
-
-const { error: userError } = await supabase
-  .from("User")
-  .insert([
-    {
-      user_id: user.id,
-      email: user.email,
-      role: "candidate",
-    },
-  ]);
-
-if (!userError) {
-  const { error: studentError } = await supabase
-    .from("Students")
-    .insert([
-      {
-        user_student_id: user.id,
-        name:
-          user.user_metadata?.full_name ||
-          user.user_metadata?.name ||
-          "New User",
-      },
-    ]);
-
-  if (!studentError) {
-    const { data: newProfile } = await supabase
-      .from("Students")
-      .select("*")
-      .eq("user_student_id", user.id)
-      .single();
-
-    set({
-      user,
-      profile: {
-        ...newProfile,
-        role: "student",
-      },
-      loading: false,
-    });
-
-    return;
-  }
-}
-
-set({
-  user,
-  profile: null,
-  loading: false,
-});
-
+    const controller = new AbortController();
+    request = controller;
+    pending = currentAccount(controller.signal)
+      .then(account => {
+        if (controller.signal.aborted) return { success: false };
+        if (!account) {
+          set({ ...guest, loading: false });
+          return { success: true, user: null };
+        }
+        set(state => ({
+          user: retainEqual(state.user, account.user),
+          profile: retainEqual(state.profile, account.profile),
+          registrationPending: !account.registrationCompleted,
+          loading: false,
+        }));
+        return { success: true, user: account.user, registrationPending: !account.registrationCompleted };
+      })
+      .catch(error => {
+        if (controller.signal.aborted) return { success: false };
+        if (error.response?.status === 401) {
+          set({ ...guest, loading: false });
+          return { success: true, user: null };
+        }
+        set({ loading: false });
+        return { success: false, message: "Unable to verify your session. Please try again." };
+      })
+      .finally(() => {
+        if (request === controller) {
+          request = undefined;
+          pending = undefined;
+        }
+      });
+    return pending;
   },
 
-  // ---------------- UPDATE PROFILE ----------------
-
-  updateProfile: async (updatedData) => {
-    const { data } = await supabase.auth.getUser();
-    const user = data?.user;
-
-    
-if (!user) return;
-
-const studentData = {
-  name: updatedData.name,
-  headline: updatedData.headline,
-  phone: updatedData.phone,
-  city: updatedData.city,
-  country: updatedData.country,
-  course: updatedData.course,
-  college: updatedData.college,
-  cgpa: updatedData.cgpa,
-  about: updatedData.bio,
-  github: updatedData.github,
-  linkedin: updatedData.linkedin,
-  portfolio: updatedData.portfolio,
-  leetcode: updatedData.leetcode,
-  open_to_work:
-    updatedData.openToWork === "true",
-  preferred_job_type:
-    updatedData.preferredJobType,
-  preferred_location:
-    updatedData.preferredLocation,
-  work_mode:
-    updatedData.workMode,
-};
-
-const { data: updatedProfile, error } =
-  await supabase
-    .from("Students")
-    .update(studentData)
-    .eq("user_student_id", user.id)
-    .select()
-    .single();
-
-if (!error) {
-  set({
-    profile: {
-      ...updatedProfile,
-      role: "student",
-    },
-  });
-}
-
+  updateProfile: async updatedData => {
+    const { user, profile } = get();
+    if (!user || profile?.role !== "student") return;
+    await updateStudentProfile(user.id, updatedData);
+    if (get().user?.id === user.id) {
+      cancelInitialization();
+      await get().initializeUser();
+    }
   },
-
-  // ---------------- SET USER ----------------
 
   setUser: (user, profile) => {
-    set({
-      user,
-      profile,
-    });
+    cancelInitialization();
+    set({ user, profile, loading: false, registrationPending: Boolean(user && !profile) });
   },
 
-  // ---------------- CLEAR USER ----------------
-
   clearUser: () => {
-    set({
-      user: null,
-      profile: null,
-    });
+    cancelInitialization();
+    set({ ...guest, loading: false });
+  },
+
+  signOut: async () => {
+    cancelInitialization();
+    const result = await logout();
+    if (result.success) get().clearUser();
+    return result;
   },
 }));
 

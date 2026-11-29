@@ -4,7 +4,6 @@ import { createJob, getRecruiterCompany } from "../../api/jobApi";
 import toast from "react-hot-toast";
 import useUserStore from "../../store/userStore";
 import { useNavigate } from "react-router-dom";
-import { getRecruiterJobs } from "../../api/jobApi";
 import { useEffect } from "react";
 
 const RecruiterPost = () => {
@@ -60,9 +59,7 @@ const RecruiterPost = () => {
 
       navigate("/manage-jobs");
 
-    } catch (error) {
-
-      console.error(error);
+    } catch {
 
       toast.error(
         "Failed To Post Job"
@@ -87,9 +84,7 @@ const RecruiterPost = () => {
 
       setFormData(initialFormData);
 
-    } catch (error) {
-
-      console.error(error);
+    } catch {
 
       toast.error(
         "Failed To Save Draft"
@@ -98,31 +93,27 @@ const RecruiterPost = () => {
     }
   };
 
+  const accountId = user?.id;
   useEffect(() => {
-    if (user?.id) {
-      fetchCompanyInfo();
-    }
-  }, [user]);
-
-  const fetchCompanyInfo = async () => {
-    try {
-
-      const data =
-        await getRecruiterCompany(user.id);
-
-      setCompanyInfo({
-        company_name:
-          data.company.company_name || "",
-        website:
-          data.company.website || "",
-      });
-
-    } catch (error) {
-
-      console.error(error);
-
-    }
-  };
+      if (!accountId) return;
+      let active = true;
+      async function load() {
+          try {
+              const data = await getRecruiterCompany(accountId);
+              if (!active) return;
+              setCompanyInfo({
+                company_name:
+                  data.company.company_name || "",
+                website:
+                  data.company.website || "",
+              });
+          } catch {
+              if (active) toast.error("Unable to load company.");
+          }
+      }
+      load();
+      return () => { active = false; };
+  }, [accountId]);
 
 
   return (

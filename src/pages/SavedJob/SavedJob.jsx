@@ -1,3 +1,4 @@
+import toast from "react-hot-toast";
 import React, { useEffect, useState } from "react";
 import "./SavedJob.css";
 import { useNavigate } from "react-router-dom";
@@ -28,42 +29,26 @@ const SavedJobs = () => {
     const [filter, setFilter] =
         useState("All");
 
+    const accountId = profile?.user_student_id;
     useEffect(() => {
-
-
-        if (profile?.user_student_id) {
-            fetchSavedJobs();
-        } else {
-            setLoading(false);
-        }
-
-    }, [profile]);
-
-    const fetchSavedJobs =
-        async () => {
-
+        if (!accountId) return;
+        let active = true;
+        async function load() {
             try {
-
-                const data =
-                    await getSavedJobs(
-                        profile.user_student_id
-                    );
-
+                const data = await getSavedJobs(accountId);
+                if (!active) return;
                 setSavedJobs(
                     data.jobs || []
                 );
-
-            } catch (error) {
-
-                console.error(error);
-
+            } catch {
+                if (active) toast.error("Unable to load saved jobs.");
             } finally {
-
-                setLoading(false);
-
+                if (active) setLoading(false);
             }
-
-        };
+        }
+        load();
+        return () => { active = false; };
+    }, [accountId]);
 
     const handleRemove =
         async (jobId) => {
@@ -84,10 +69,8 @@ const SavedJobs = () => {
                         )
                 );
 
-            } catch (error) {
-
-                console.error(error);
-
+            } catch {
+                toast.error("Unable to remove the saved job.");
             }
 
         };
@@ -116,7 +99,7 @@ const SavedJobs = () => {
             }
         );
 
-    if (loading) {
+    if (loading && accountId) {
         return (
             <div className="jobs-loader">
                 <Riple

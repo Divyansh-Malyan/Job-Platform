@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import "./EditRecruiterCompany.css";
 import toast from "react-hot-toast";
 import useUserStore from "../../store/userStore";
-import { uploadRecruiterPhoto, uploadCompanyLogo } from "../../utils/uploadFiles";
+import { imageTypes, saveMedia } from "../../utils/uploadFiles";
 import { getRecruiterProfile, updateRecruiter } from "../../api/recruiterApi";
 import { updateCompany } from "../../api/companyApi";
 import { Riple } from "react-loading-indicators";
@@ -15,6 +15,7 @@ const EditRecruiterCompany = () => {
     const [loading, setLoading] =
         useState(true);
 
+    const [saving, setSaving] = useState(false);
     const [recruiter, setRecruiter] = useState({
         name: "",
         designation: "",
@@ -30,69 +31,48 @@ const EditRecruiterCompany = () => {
         logo_url: null,
         description: ""
     });
+    const accountId = profile?.id;
     useEffect(() => {
+        if (!accountId) return;
+        let active = true;
+        async function load() {
+            try {
+                const data = await getRecruiterProfile(accountId);
+                if (!active) return;
+                setRecruiter({
+                    name:
+                        data.recruiter?.name || "",
+                    designation:
+                        data.recruiter?.designation || "",
+                    linkedin:
+                        data.recruiter?.linkedin || "",
+                    profile_photo:
+                        data.recruiter?.profile_photo || null
+                });
 
-        if (!profile?.id) {
-
-            setLoading(false);
-            return;
-
+                setCompany({
+                    company_name:
+                        data.company?.company_name || "",
+                    industry:
+                        data.company?.industry || "",
+                    location:
+                        data.company?.location || "",
+                    website:
+                        data.company?.website || "",
+                    logo_url:
+                        data.company?.logo_url || null,
+                    description:
+                        data.company?.description || ""
+                });
+            } catch {
+                if (active) toast.error("Failed to load profile.");
+            } finally {
+                if (active) setLoading(false);
+            }
         }
-
-        fetchProfile();
-
-    }, [profile]);
-
-    const fetchProfile = async () => {
-
-        try {
-
-            const data =
-                await getRecruiterProfile(
-                    profile.id
-                );
-
-            setRecruiter({
-                name:
-                    data.recruiter?.name || "",
-                designation:
-                    data.recruiter?.designation || "",
-                linkedin:
-                    data.recruiter?.linkedin || "",
-                profile_photo:
-                    data.recruiter?.profile_photo || null
-            });
-
-            setCompany({
-                company_name:
-                    data.company?.company_name || "",
-                industry:
-                    data.company?.industry || "",
-                location:
-                    data.company?.location || "",
-                website:
-                    data.company?.website || "",
-                logo_url:
-                    data.company?.logo_url || null,
-                description:
-                    data.company?.description || ""
-            });
-
-        } catch (error) {
-
-            console.error(error);
-
-            toast.error(
-                "Failed to load profile"
-            );
-
-        } finally {
-
-            setLoading(false);
-
-        }
-
-    };
+        load();
+        return () => { active = false; };
+    }, [accountId]);
 
     const handleRecruiterChange = (e) => {
 
@@ -136,94 +116,64 @@ const EditRecruiterCompany = () => {
 
     const handleRecruiterSave =
         async () => {
-            if (!profile) return;
+            if (!profile || saving) return;
+            setSaving(true);
 
             try {
 
-                let photoUrl =
-                    recruiter.profile_photo;
-
-                if (
-                    recruiter.profile_photo instanceof File
-                ) {
-
-                    photoUrl =
-                        await uploadRecruiterPhoto(
-                            recruiter.profile_photo
-                        );
-
+                const { profile_photo: media, ...fields } = recruiter;
+                if (media instanceof File || media === false) {
+                    const reference = await saveMedia("recruiter-photo", media === false ? null : media);
+                    setRecruiter(prev => ({ ...prev, profile_photo: reference }));
                 }
-
-                await updateRecruiter(
-                    profile.id,
-                    {
-                        ...recruiter,
-                        profile_photo: photoUrl
-                    }
-                );
+                await updateRecruiter(profile.id, fields);
                 toast.success(
                     "Recruiter updated successfully"
                 );
 
             } catch (error) {
 
-                console.error(error);
-
                 toast.error(
-                    error.response?.data?.message ||
+                    error.response?.data?.message || error.message ||
                     "Something went wrong"
                 );
-
+            } finally {
+                setSaving(false);
             }
 
         };
 
     const handleCompanySave =
         async () => {
-            if (!profile) return;
+            if (!profile || saving) return;
+            setSaving(true);
 
             try {
 
-                let logoUrl =
-                    company.logo_url;
-
-                if (
-                    company.logo_url instanceof File
-                ) {
-
-                    logoUrl =
-                        await uploadCompanyLogo(
-                            company.logo_url
-                        );
-
+                const { logo_url: media, ...fields } = company;
+                if (media instanceof File || media === false) {
+                    const reference = await saveMedia("company-logo", media === false ? null : media);
+                    setCompany(prev => ({ ...prev, logo_url: reference }));
                 }
-
-                await updateCompany(
-                    profile.company_id,
-                    {
-                        ...company,
-                        logo_url: logoUrl
-                    }
-                );
+                await updateCompany(profile.company_id, fields);
                 toast.success(
                     "Company updated successfully"
                 );
 
             } catch (error) {
 
-                console.error(error);
-
                 toast.error(
-                    error.response?.data?.message ||
+                    error.response?.data?.message || error.message ||
                     "Something went wrong"
                 );
-
+            } finally {
+                setSaving(false);
             }
 
         };
 
 
-    if (loading) {
+    if (loading && accountId) {
         return (
             <div className="jobs-loader">
                 <Riple
@@ -306,10 +256,13 @@ const EditRecruiterCompany = () => {
 
                             <input
                                 type="file"
-                                accept="image/*"
+                                accept={imageTypes}
                                 onChange={handleRecruiterPhoto}
                             />
 
+                            {recruiter.profile_photo && <button type="button" onClick={() =>
+                                setRecruiter(prev => ({ ...prev, profile_photo: false }))}>Remove photo on save</button>}
+                            {recruiter.profile_photo === false && <p>The photo will be removed on save.</p>}
                             {
                                 recruiter.profile_photo && (
                                     <img
@@ -333,6 +286,7 @@ const EditRecruiterCompany = () => {
 
                     <button
                         className="primary-btn"
+                        disabled={saving}
                         onClick={handleRecruiterSave}
                     >
                         Save Recruiter
@@ -410,10 +364,13 @@ const EditRecruiterCompany = () => {
 
                             <input
                                 type="file"
-                                accept="image/*"
+                                accept={imageTypes}
                                 onChange={handleCompanyLogo}
                             />
 
+                            {company.logo_url && <button type="button" onClick={() =>
+                                setCompany(prev => ({ ...prev, logo_url: false }))}>Remove logo on save</button>}
+                            {company.logo_url === false && <p>The logo will be removed on save.</p>}
                             {
                                 company.logo_url && (
                                     <img
@@ -436,6 +393,7 @@ const EditRecruiterCompany = () => {
 
                     <button
                         className="primary-btn"
+                        disabled={saving}
                         onClick={handleCompanySave}
                     >
                         Save Company
@@ -463,6 +421,7 @@ const EditRecruiterCompany = () => {
 
                     <button
                         className="primary-btn"
+                        disabled={saving}
                         onClick={handleCompanySave}
                     >
                         Save Description
@@ -477,4 +436,4 @@ const EditRecruiterCompany = () => {
     );
 };
 
-export default EditRecruiterCompany;    
+export default EditRecruiterCompany;

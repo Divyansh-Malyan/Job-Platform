@@ -11,8 +11,23 @@ import { API_URL } from "../../api/config";
 import { Riple } from "react-loading-indicators";
 
 
+const JOB_API = `${API_URL}/jobs`;
+
 const JobDetail = () => {
-  const JOB_API = `${API_URL}/jobs`;
+  const profile = useUserStore(s => s.profile);
+  const { id } = useParams();
+  if (profile?.role === "recruiter") {
+    return (
+      <div>
+        Recruiters cannot apply for jobs.
+      </div>
+    );
+  }
+
+  return <JobContent key={id + ":" + (profile?.user_student_id || "guest")} />;
+};
+
+const JobContent = () => {
   const [loading, setLoading] = useState(true);
   const user = useUserStore((state) => state.user);
   const profile = useUserStore((state) => state.profile);
@@ -23,14 +38,6 @@ const JobDetail = () => {
   const [relatedJobs, setRelatedJobs] = useState([]);
 
   const navigate = useNavigate();
-  if (profile?.role === "recruiter") {
-    return (
-      <div>
-        Recruiters cannot apply for jobs.
-      </div>
-    );
-  }
-
   useEffect(() => {
 
     const checkUserApplication = async () => {
@@ -63,8 +70,7 @@ const JobDetail = () => {
 
       try {
 
-        setLoading(true);
-        setJob(null);
+
 
         const response = await axios.get(
           `${JOB_API}/${id}`

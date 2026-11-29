@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import supabase from "../../utils/supabase_client";
+import { requestPasswordReset } from "../../utils/Auth_Client";
 import toast from "react-hot-toast";
 import "./ForgotPassword.css";
 
@@ -20,24 +20,12 @@ const ForgotPassword = () => {
 
         setLoading(true);
 
-        const { error } =
-            await supabase.auth.resetPasswordForEmail(email, {
-                redirectTo: "https://job-platform-plum.vercel.app/reset-password",
-            });
-
-
+        const result = await requestPasswordReset(email);
         setLoading(false);
-
-        if (error) {
-
-            toast.error(error.message);
-
+        if (result.success) {
+            toast.success("If your account uses a password, check your email for a reset link.");
         } else {
-
-            toast.success(
-                "Password reset link sent to your email"
-            );
-
+            toast.error(result.limited ? "Too many attempts. Try again later." : "Unable to request a reset. Please try again.");
         }
     };
 

@@ -1,16 +1,34 @@
-# React + Vite
+# Hustler Job Platform
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+This repository contains the React and Vite frontend. The companion
+`Job-Platform-Backend` repository contains the Express API, Better Auth,
+and the integrations with Neon Postgres, Neon Object Storage, and Resend.
 
-Currently, two official plugins are available:
+## Configuration
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+The frontend calls `/api` on its own origin and requires no build-time
+environment variables. Vercel uses the rules in `vercel.json` to forward
+`/api/auth/*` to the backend's `/api/auth/*` and other `/api/*` requests to
+the corresponding backend route. Keep the auth rewrite first.
 
-## React Compiler
+The backend's `.env.example` lists the settings consumed by Express and its
+integrations. Supply credentials through the backend hosting environment.
+Set `FRONTEND_URL` and `BETTER_AUTH_URL` to the same public HTTPS frontend
+origin so session cookies and redirects use the browser-facing domain.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Isolated hosted verification
 
-## Expanding the ESLint configuration
+Use a dedicated Vercel frontend and Render backend for migration testing.
+Check both rewrite destinations before using the preview, since the repository
+contains a fixed backend destination. Use an isolated Neon database with the
+application and Better Auth tables, branch-scoped storage credentials, and
+distinct image and private résumé buckets.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+For Google sign-in, register the preview frontend origin followed by
+`/api/auth/callback/google` as the OAuth redirect URI. For password recovery,
+configure a verified Resend sender and confirm that the email link opens
+`/reset-password` on that preview origin.
+
+Run `npm run lint` and `npm run build` in the frontend repository for static
+validation. Hosted acceptance tests cover real session cookies, OAuth, email
+delivery, role-based API access, and upload, replacement, and retrieval of files.

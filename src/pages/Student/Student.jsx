@@ -1,3 +1,4 @@
+import { protectedResume } from "../../utils/uploadFiles";
 import React, { useEffect, useState } from "react";
 import "./Student.css";
 import ProfilePic from "../../assets/profile.jpg";
@@ -152,7 +153,7 @@ const Student = () => {
 
                     <div className="profile-actions">
 
-                        {student?.resume_url ? (
+                        {protectedResume(student?.resume_url) ? (
                             <a
                                 href={student.resume_url}
                                 target="_blank"
@@ -512,15 +513,16 @@ const Student = () => {
                             </h4>
 
                             <p>
-                                {student?.resume_url
+                                {protectedResume(student?.resume_url)
                                     ? "Resume Uploaded"
+                                    : student?.resume_url ? "Upload your résumé again to enable private downloads."
                                     : "No Resume Uploaded"}
                             </p>
 
                         </div>
 
                         {
-                            student?.resume_url ? (
+                            protectedResume(student?.resume_url) ? (
                                 <a
                                     href={student.resume_url}
                                     target="_blank"

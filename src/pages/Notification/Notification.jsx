@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import "./Notification.css";
+import toast from "react-hot-toast";
 
 import useUserStore from "../../store/userStore";
 
@@ -9,60 +10,30 @@ import {
 } from "../../api/notificationApi";
 
 const Notifications = () => {
-    const user = useUserStore((state) => state.user);
-const loading = useUserStore((state) => state.loading);
-
-
+    const userId = useUserStore(s => s.profile ? s.user?.id : null);
     const [notifications, setNotifications] = useState([]);
+    const [revision, setRevision] = useState(0);
     const [activeFilter, setActiveFilter] = useState("All");
     const [search, setSearch] = useState("");
 
-
-
     useEffect(() => {
-
-        // if (user?.user_id) {
-        //     fetchNotifications();
-        // }
-        fetchNotifications();
-
-    }, [user?.user_id]);
-
-    const fetchNotifications = async () => {
-
-        try {
-    
-            const data = await getNotifications(
-                user.id
-            );
-
-    
-            setNotifications(
-                data.notifications || []
-            );
-    
-        } catch (error) {
-    
-            console.error(error);
-    
+        let active = true;
+        if (userId) {
+            getNotifications(userId).then(data => {
+                if (active) setNotifications(data.notifications || []);
+            }).catch(() => { if (active) setNotifications([]); });
         }
-    
-    };
+        return () => { active = false; };
+    }, [userId, revision]);
 
     const handleMarkAllRead = async () => {
-
+        if (!userId) return;
         try {
-    
-            await markAllRead(user.id);
-    
-            await fetchNotifications();
-    
-        } catch (error) {
-    
-            console.error(error);
-    
+            await markAllRead(userId);
+            setRevision(value => value + 1);
+        } catch {
+            toast.error("Failed to mark notifications as read");
         }
-    
     };
 
     const totalNotifications =
@@ -113,16 +84,6 @@ const loading = useUserStore((state) => state.loading);
             }
         );
 
-
-    useEffect(() => {
-
-        if (loading) return;
-    
-        if (user?.id) {
-            fetchNotifications();
-        }
-    
-    }, [user, loading]);
 
     return (
 
@@ -226,7 +187,7 @@ const loading = useUserStore((state) => state.loading);
                     </div>
 
                     <button
-                        className="mark-read-btn"
+                        className="mark-read-btn" disabled={!userId}
                         onClick={
                             handleMarkAllRead
                         }

@@ -43,9 +43,7 @@ const EditJob = () => {
 
             navigate("/manage-jobs");
 
-        } catch (error) {
-
-            console.error(error);
+        } catch {
 
             toast.error(
                 "Failed To Update Job"
@@ -54,41 +52,41 @@ const EditJob = () => {
         }
     };
 
+    const [ready, setReady] = useState(false);
     useEffect(() => {
-        fetchJob();
-    }, []);
+        if (!id) return;
+        let active = true;
+        async function load() {
+            try {
+                const data = await getJobById(id);
+                if (!active) return;
+                const job = data.job;
 
-    const fetchJob = async () => {
-        try {
-
-            const data = await getJobById(id);
-
-            const job = data.job;
-
-            setFormData({
-                role: job.role || "",
-                location_job: job.location_job || "",
-                job_type: job.job_type || "",
-                work_mode: job.work_mode || "",
-                salary: job.salary || "",
-                exp_required: job.exp_required || "",
-                openings: job.openings || 1,
-                description_job:
-                    job.description_job || "",
-                skills_required:
-                    job.skills_required || "",
-                deadline:
-                    job.deadline
-                        ?.split("T")[0] || "",
-                status: job.status || "Draft",
-            });
-
-        } catch (error) {
-
-            console.error(error);
-
+                setFormData({
+                    role: job.role || "",
+                    location_job: job.location_job || "",
+                    job_type: job.job_type || "",
+                    work_mode: job.work_mode || "",
+                    salary: job.salary || "",
+                    exp_required: job.exp_required || "",
+                    openings: job.openings || 1,
+                    description_job:
+                        job.description_job || "",
+                    skills_required:
+                        job.skills_required || "",
+                    deadline:
+                        job.deadline
+                            ?.split("T")[0] || "",
+                    status: job.status || "Draft",
+                });
+                setReady(true);
+            } catch {
+                if (active) toast.error("Unable to load job.");
+            }
         }
-    };
+        load();
+        return () => { active = false; };
+    }, [id]);
 
     const handleCloseJob = async () => {
         try {
@@ -99,10 +97,7 @@ const EditJob = () => {
 
             navigate("/manage-jobs");
 
-        } catch (error) {
-
-            console.error(error);
-
+        } catch {
             toast.error("Failed To Close Job");
 
         }
@@ -124,10 +119,7 @@ const EditJob = () => {
 
             navigate("/manage-jobs");
 
-        } catch (error) {
-
-            console.error(error);
-
+        } catch {
             toast.error("Failed To Delete Job");
 
         }
@@ -337,7 +329,7 @@ const EditJob = () => {
                         <button
                             type="button"
                             className="save-btn"
-                            onClick={handleSave}
+                            disabled={!ready} onClick={handleSave}
                         >
                             Save Changes
                         </button>

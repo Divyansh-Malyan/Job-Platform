@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./Setting.css";
+import toast from "react-hot-toast";
+import useUserStore from "../../store/userStore";
 
 const Settings = () => {
 
@@ -32,7 +34,7 @@ const Settings = () => {
         // API Call Later
     };
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
 
         const confirmLogout = window.confirm(
             "Are you sure you want to logout?"
@@ -40,7 +42,8 @@ const Settings = () => {
 
         if (!confirmLogout) return;
 
-        // Supabase Logout Later
+        const result = await useUserStore.getState().signOut();
+        if (!result.success) return toast.error(result.message);
         navigate("/login");
     };
 

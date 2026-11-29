@@ -1,8 +1,17 @@
+
 {
-    "rewrites": [
-      {
-        "source": "/(.*)",
-        "destination": "/"
-      }
-    ]
-  }
+  "rewrites": [
+    {
+      "source": "/api/auth/:path*",
+      "destination": "https://job-platform-backend-chyp.onrender.com/api/auth/:path*"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://job-platform-backend-chyp.onrender.com/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

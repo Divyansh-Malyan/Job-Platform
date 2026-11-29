@@ -1,6 +1,7 @@
+import toast from "react-hot-toast";
 import React, { useState } from "react";
 import "./ManageJobs.css";
-import { data, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useEffect } from "react";
 import { getRecruiterJobs, closeJob, deleteJob } from "../../api/jobApi";
 import useUserStore from "../../store/userStore";
@@ -34,38 +35,31 @@ const ManageJobs = () => {
 
     const filteredJobs = jobs.filter(
         (job) =>
-            job.role
+            (job.role || "")
                 .toLowerCase()
                 .includes(search.toLowerCase())
     );
 
+    const accountId = user?.id;
     useEffect(() => {
-        if (user?.id) {
-            fetchJobs();
+        if (!accountId) return;
+        let active = true;
+        async function load() {
+            try {
+                const data = await getRecruiterJobs(accountId);
+                if (!active) return;
+                setJobs(data.jobs || []);
+            } catch {
+                if (active) toast.error("Unable to load jobs.");
+            } finally {
+                if (active) setLoading(false);
+            }
         }
-    }, [user]);
+        load();
+        return () => { active = false; };
+    }, [accountId]);
 
-    const fetchJobs = async () => {
-        try {
-
-            const data = await getRecruiterJobs(
-                user.id
-            );
-
-            setJobs(data.jobs || []);
-
-        } catch (error) {
-
-            console.error(error);
-
-        } finally {
-
-            setLoading(false);
-
-        }
-    };
-
-    if (loading) {
+    if (loading && accountId) {
         return (
             <div className="jobs-loader">
                 <Riple
@@ -90,8 +84,7 @@ const ManageJobs = () => {
 
             toast.success("Job Closed");
 
-        } catch (error) {
-            console.error(error);
+        } catch {
             toast.error("Failed To Close Job");
         }
     };
@@ -106,7 +99,7 @@ const ManageJobs = () => {
 
             toast.success("Job Deleted");
 
-        } catch (error) {
+        } catch {
             toast.error("Failed To Delete Job");
         }
     };

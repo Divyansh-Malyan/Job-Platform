@@ -1,19 +1,24 @@
 import React, { useState } from 'react';
 import './SignUp.css';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import google from '../../assets/google.svg';
-import github from '../../assets/github.svg';
+import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import useUserStore from "../../store/userStore";
 import toast from 'react-hot-toast';
-import { signup, loginWithGoogle } from '../../utils/Auth_Client';
+import { signup, completeRegistration } from '../../utils/Auth_Client';
 
 const SignUp = () => {
 
     const navigate = useNavigate();
     const location = useLocation();
 
-    // detect role from url
-    const role = location.pathname === "/signup-recruiter" ? "recruiter" : "candidate";
+    const user = useUserStore(s => s.user);
+    const resume = useUserStore(s => s.registrationPending);
+    const loading = useUserStore(s => s.loading);
+    const [busy, setBusy] = useState(false);
+    const [finished, setFinished] = useState(false);
+    const [choice, setChoice] = useState("");
+    const role = resume ? (user.role || choice) : location.pathname === "/signup-recruiter" ? "recruiter" : "candidate";
 
+    const finishOnly = finished || Boolean(user && !resume);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [repeatPassword, setRepeatPassword] = useState('');
@@ -23,31 +28,33 @@ const SignUp = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (role === 'recruiter' && !companyName) {
-            toast.error("Please enter your company name");
-            return;
+        if (busy || loading) return;
+        if (!finishOnly) {
+            if (!role) return toast.error("Choose your account type");
+            if (role === "recruiter" && !companyName.trim()) return toast.error("Please enter your company name");
+            if (!resume && (!name || !email || !password || !repeatPassword)) return toast.error("Please fill all fields");
+            if (!resume && password !== repeatPassword) return toast.error("Passwords do not match");
         }
-
-        if (!name || !email || !password || !repeatPassword) {
-            toast.error("Please fill all fields");
-            return;
-        }
-
-        if (password !== repeatPassword) {
-            toast.error("Passwords do not match");
-            return;
-        }
-
-        const res = await signup(name, email, password, role, companyName);
-
-        if (!res.success) {
-            toast.error(res.message);
-        } else {
-            toast.success("Account created successfully");
+        setBusy(true);
+        try {
+            if (!finishOnly) {
+                const result = resume ? await completeRegistration(user.id, role, companyName)
+                    : await signup(name, email, password, role, companyName);
+                if (!result.success) {
+                    toast.error(result.message);
+                    await useUserStore.getState().initializeUser({ fresh: true });
+                    return;
+                }
+                setFinished(true);
+            }
+            const out = await useUserStore.getState().signOut();
+            if (!out.success) return toast.error(out.message);
+            toast.success(finished || !user || resume ? "Account created successfully" : "Logged out successfully");
             navigate("/login");
-        }
+        } finally { setBusy(false); }
     }
 
+    if (resume && user.registrationProvider === "google") return <Navigate replace to="/google-return" />;
     return (
         <div className='signup-page'>
 
@@ -61,18 +68,22 @@ const SignUp = () => {
 
             <form className='left-side-form' onSubmit={handleSubmit}>
 
-                <h1>{role === "recruiter" ? "Recruiter Sign Up" : "Candidate Sign Up"}</h1>
+                {finishOnly ? <h1>Account registered</h1> : <>
+                {resume && !user.role && <label>Account type <select value={choice} onChange={e => setChoice(e.target.value)}>
+                    <option value="">Choose account type</option><option value="candidate">Candidate</option><option value="recruiter">Recruiter</option>
+                </select></label>}
+                <h1>{resume ? "Complete registration" : role === "recruiter" ? "Recruiter Sign Up" : "Candidate Sign Up"}</h1>
 
                 <input
                     type="text"
-                    value={name}
+                    disabled={resume} value={resume ? user.name : name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder='Your full name'
                 />
 
                 <input
                     type="email"
-                    value={email}
+                    disabled={resume} value={resume ? user.email : email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder='Your email'
                 />
@@ -86,7 +97,7 @@ const SignUp = () => {
                     />
                 )}
 
-                <input
+                {!resume && <><input
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -98,10 +109,11 @@ const SignUp = () => {
                     value={repeatPassword}
                     onChange={(e) => setRepeatPassword(e.target.value)}
                     placeholder='Repeat Password'
-                />
+                /></>}
+                </>}
 
-                <button className='submit-button' type='submit'>
-                    Sign Up
+                <button className='submit-button' type='submit' disabled={loading || busy}>
+                    {finishOnly ? 'Sign out and go to login' : resume ? 'Complete registration' : 'Sign Up'}
                 </button>
 
                 <div className="divider">
@@ -110,17 +122,6 @@ const SignUp = () => {
                     <hr />
                 </div>
 
-                {/* <div className='social-login-buttons'>
-                    <button type="button" onClick={loginWithGoogle}>
-                        <img src={google} alt="Google Icon" />
-                        Google
-                    </button>
-
-                    <button type='button'>
-                        <img src={github} alt="Github Icon" />
-                        Github
-                    </button>
-                </div> */}
 
                 <section className='sign-up-redirect-m'>
 

@@ -1,3 +1,5 @@
+import toast from "react-hot-toast";
+import { protectedResume } from "../../utils/uploadFiles";
 import React, { useEffect, useState } from "react";
 import "./ViewApplicants.css";
 import { useNavigate, useParams } from "react-router-dom";
@@ -14,32 +16,26 @@ const ViewApplicants = () => {
     const [applicants, setApplicants] = useState([]);
     const [loading, setLoading] = useState(true);
 
+    const [revision, refresh] = useState(0);
     useEffect(() => {
-        if (jobId) {
-            fetchApplicants();
+        if (!jobId) return;
+        let active = true;
+        async function load() {
+            try {
+                const data = await getApplicantsByJob(jobId);
+                if (!active) return;
+                setApplicants(
+                    data.applicants || []
+                );
+            } catch {
+                if (active) toast.error("Unable to load applicants.");
+            } finally {
+                if (active) setLoading(false);
+            }
         }
-    }, [jobId]);
-
-    const fetchApplicants = async () => {
-        try {
-            const data =
-                await getApplicantsByJob(jobId);
-
-
-            setApplicants(
-                data.applicants || []
-            );
-
-        } catch (error) {
-
-            console.error(error);
-
-        } finally {
-
-            setLoading(false);
-
-        }
-    };
+        load();
+        return () => { active = false; };
+    }, [jobId, revision]);
 
     const totalApplicants =
         applicants.length;
@@ -111,12 +107,10 @@ const ViewApplicants = () => {
                 "Accepted"
             );
 
-            fetchApplicants();
+            refresh(value => value + 1);
 
-        } catch (error) {
-
-            console.error(error);
-
+        } catch {
+            toast.error("Unable to complete the request.");
         }
 
     };
@@ -132,12 +126,10 @@ const ViewApplicants = () => {
                 "Rejected"
             );
 
-            fetchApplicants();
+            refresh(value => value + 1);
 
-        } catch (error) {
-
-            console.error(error);
-
+        } catch {
+            toast.error("Unable to complete the request.");
         }
 
     };
@@ -153,12 +145,10 @@ const ViewApplicants = () => {
                 "Shortlisted"
             );
 
-            fetchApplicants();
+            refresh(value => value + 1);
 
-        } catch (error) {
-
-            console.error(error);
-
+        } catch {
+            toast.error("Unable to complete the request.");
         }
 
     };
@@ -365,7 +355,7 @@ const ViewApplicants = () => {
                                         </button>
 
 
-                                        {applicant.resume_url && (
+                                        {protectedResume(applicant.resume_url) && (
                                             <a
                                                 href={
                                                     applicant.resume_url

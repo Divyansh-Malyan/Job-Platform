@@ -3,7 +3,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import ProfilePic from "../../assets/profile.jpg";
 import "./Navbar.css";
 import useUserStore from "../../store/userStore";
-import supabase from "../../utils/supabase_client";
+
 import toast from "react-hot-toast";
 import { IoIosNotifications } from "react-icons/io";
 import { getNotifications }
@@ -17,7 +17,8 @@ const Navbar = () => {
   const location = useLocation();
   const user = useUserStore((state) => state.user);
   const profile = useUserStore((state) => state.profile);
-  const clearUser = useUserStore((state) => state.clearUser);
+  const signOut = useUserStore(state => state.signOut);
+  const registeredId = profile ? user?.id : null;
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -57,21 +58,9 @@ const Navbar = () => {
 
     setLoading(true);
 
-    const { error } =
-      await supabase.auth.signOut();
-
-    if (error) {
-
-      toast.error(
-        "Logout failed. Please try again."
-      );
-
-      setLoading(false);
-      return;
-
-    }
-
-    clearUser();
+    const result = await signOut();
+    setLoading(false);
+    if (!result.success) return toast.error(result.message);
 
     toast.success(
       "Logged out successfully"
@@ -83,39 +72,20 @@ const Navbar = () => {
 
   useEffect(() => {
 
-    const fetchNotificationCount =
-      async () => {
+    let active = true;
+    if (registeredId) {
+      getNotifications(registeredId).then(data => {
+        if (active) setNotificationCount(data.notifications.filter(n => !n.is_read).length);
+      }).catch(() => { if (active) setNotificationCount(0); });
+    }
+    return () => { active = false; };
+  }, [registeredId]);
 
-        if (!user?.id) return;
-
-        try {
-
-          const data =
-            await getNotifications(user.id);
-
-          const unread =
-            data.notifications.filter(
-              n => !n.is_read
-            ).length;
-
-          setNotificationCount(unread);
-
-        } catch (error) {
-
-          console.error(error);
-
-        }
-
-      };
-
-    fetchNotificationCount();
-
-  }, [user]);
-
-  useEffect(() => {
+  const [menuPath, setMenuPath] = useState(location.pathname);
+  if (menuPath !== location.pathname) {
+    setMenuPath(location.pathname);
     setMobileMenuOpen(false);
-  }, [location.pathname]);
-
+  }
 
   return (
 

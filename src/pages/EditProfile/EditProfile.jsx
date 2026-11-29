@@ -6,13 +6,16 @@ import {
   getStudentProfile,
   updateStudentProfile
 } from "../../api/studentApi";
-import supabase from "../../utils/supabase_client";
+import { imageTypes, saveMedia } from "../../utils/uploadFiles";
+import toast from "react-hot-toast";
 
 const EditProfile = () => {
 
   const user = useUserStore((state) => state.user);
-  const [profilePhoto, setProfilePhoto] = useState(null);
-  const [resumeFile, setResumeFile] = useState(null);
+  const [profilePhoto, setProfilePhoto] = useState(undefined);
+  const [resumeFile, setResumeFile] = useState(undefined);
+  const [currentMedia, setCurrentMedia] = useState({});
+  const [saving, setSaving] = useState(false);
 
   const navigate = useNavigate();
 
@@ -165,85 +168,25 @@ const EditProfile = () => {
 
   const handleSubmit = async () => {
 
+    if (saving) return;
+    setSaving(true);
     try {
-
-      let profilePhotoUrl = null;
-      let resumeUrl = null;
-
-      // ---------------- PROFILE PHOTO ----------------
-
-      if (profilePhoto) {
-
-        const photoPath =
-          `${user.id}-${Date.now()}`;
-
-        const { error } =
-          await supabase.storage
-            .from("profilepicture")
-            .upload(
-              photoPath,
-              profilePhoto,
-              {
-                upsert: true
-              }
-            );
-
-        if (error) throw error;
-
-        const { data } =
-          supabase.storage
-            .from("profilepicture")
-            .getPublicUrl(photoPath);
-
-        profilePhotoUrl =
-          data.publicUrl;
-
+      if (profilePhoto !== undefined) {
+        const photo = await saveMedia("candidate-photo", profilePhoto);
+        setCurrentMedia(previous => ({ ...previous, photo }));
+        setProfilePhoto(undefined);
       }
-
-      // ---------------- RESUME ----------------
-
-      if (resumeFile) {
-
-        const resumePath =
-          `${user.id}-${Date.now()}.pdf`;
-
-        const { error } =
-          await supabase.storage
-            .from("studentresume")
-            .upload(
-              resumePath,
-              resumeFile,
-              {
-                upsert: true
-              }
-            );
-
-        if (error) throw error;
-
-        const { data } =
-          supabase.storage
-            .from("studentresume")
-            .getPublicUrl(resumePath);
-
-        resumeUrl =
-          data.publicUrl;
-
+      if (resumeFile !== undefined) {
+        const resume = await saveMedia("resume", resumeFile);
+        setCurrentMedia(previous => ({ ...previous, resume }));
+        setResumeFile(undefined);
       }
-      await updateStudentProfile(
-        user.id,
-        {
-          ...formData,
-          profilePhotoUrl,
-          resumeUrl
-        }
-      );
-
+      await updateStudentProfile(user.id, formData);
       navigate("/student/profile");
-
     } catch (error) {
-
-      console.error(error);
-
+      toast.error(error.response?.data?.message || error.message || "Unable to save profile.");
+    } finally {
+      setSaving(false);
     }
 
   };
@@ -258,6 +201,7 @@ const EditProfile = () => {
         const data =
           await getStudentProfile(user.id);
 
+        setCurrentMedia({ photo: data.student?.profile_photo, resume: data.student?.resume_url });
         setFormData({
 
           name: data.student?.name || "",
@@ -380,11 +324,15 @@ const EditProfile = () => {
 
           <input
             type="file"
-            accept="image/*"
+            accept={imageTypes}
             onChange={(e) =>
               setProfilePhoto(e.target.files[0])
             }
           />
+
+          {currentMedia.photo && profilePhoto !== null &&
+            <button type="button" onClick={() => setProfilePhoto(null)}>Remove photo on save</button>}
+          {profilePhoto === null && <p>Photo will be removed on save.</p>}
 
           {/* BASIC */}
 
@@ -772,13 +720,9 @@ const EditProfile = () => {
             }
           />
 
-          {
-            formData.resume && (
-              <p className="resume-file-name">
-                Selected Resume: {formData.resume.name}
-              </p>
-            )
-          }
+          {currentMedia.resume && resumeFile !== null &&
+            <button type="button" onClick={() => setResumeFile(null)}>Remove résumé on save</button>}
+          {resumeFile === null && <p>Résumé will be removed on save.</p>}
           {/* PREFERENCES */}
 
           <h2>Preferences</h2>
@@ -844,6 +788,7 @@ const EditProfile = () => {
 
           <button
             className="save-profile-btn"
+            disabled={saving}
             onClick={handleSubmit}
           >
             Save Profile
