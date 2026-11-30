@@ -1,3 +1,4 @@
+import { invalidateListings } from "./queries";
 import axios from "axios";
 import { API_URL } from "./config";
 
@@ -18,6 +19,7 @@ export const saveJob = async (
             }
         );
 
+    invalidateListings("saved");
     return response.data;
 };
 
@@ -31,6 +33,7 @@ export const removeSavedJob = async (
             `${SAVED_JOB_API}/${studentId}/${jobId}`
         );
 
+    invalidateListings("saved");
     return response.data;
 };
 
@@ -42,18 +45,6 @@ export const checkSavedJob = async (
     const response =
         await axios.get(
             `${SAVED_JOB_API}/check/${studentId}/${jobId}`
-        );
-
-    return response.data;
-};
-
-export const getSavedJobs = async (
-    studentId
-) => {
-
-    const response =
-        await axios.get(
-            `${SAVED_JOB_API}/${studentId}`
         );
 
     return response.data;

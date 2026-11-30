@@ -1,10 +1,6 @@
+import { invalidateListings } from "./queries";
 import axios from "axios";
 import { API_URL } from "./config";
-
-export const getJobs = async () => {
-  const response = await axios.get(`${API_URL}/jobs`);
-  return response.data;
-};
 
 export const getJobById = async (id) => {
   const response = await axios.get(
@@ -20,16 +16,7 @@ export const createJob = async (jobData) => {
     jobData
   );
 
-  return response.data;
-};
-
-export const getRecruiterJobs = async (
-  recruiterId
-) => {
-  const response = await axios.get(
-    `${API_URL}/jobs/recruiter/${recruiterId}`
-  );
-
+  invalidateListings("jobs", "job", "dashboard", "recruiterJobs", "saved", "applicants");
   return response.data;
 };
 
@@ -41,6 +28,7 @@ export const closeJob = async (jobId) => {
     }
   );
 
+  invalidateListings("jobs", "job", "dashboard", "recruiterJobs", "saved", "applicants");
   return response.data;
 };
 
@@ -49,6 +37,7 @@ export const deleteJob = async (jobId) => {
     `${API_URL}/jobs/${jobId}`
   );
 
+  invalidateListings("jobs", "job", "dashboard", "recruiterJobs", "saved", "applicants");
   return response.data;
 };
 
@@ -61,14 +50,7 @@ export const updateJob = async (
     jobData
   );
 
-  return response.data;
-};
-
-export const getApplicantsByJob = async (jobId) => {
-  const response = await axios.get(
-    `${API_URL}/jobs/job/${jobId}`
-  );
-
+  invalidateListings("jobs", "job", "dashboard", "recruiterJobs", "saved", "applicants");
   return response.data;
 };
 

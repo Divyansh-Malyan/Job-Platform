@@ -1,54 +1,25 @@
+import { useListing } from "../../components/useListing";
+import Pagination from "../../components/Pagination";
 import toast from "react-hot-toast";
-import React, { useEffect, useState } from "react";
 import "./SavedJob.css";
 import { useNavigate } from "react-router-dom";
 import useUserStore from "../../store/userStore";
-import { getSavedJobs, removeSavedJob } from "../../api/savedJobApi";
-import { Riple } from "react-loading-indicators";
-
+import { removeSavedJob } from "../../api/savedJobApi";
 
 const SavedJobs = () => {
 
     const navigate =
         useNavigate();
 
-    const profile =
-        useUserStore(
-            (state) => state.profile
-        );
+    const accountId = useUserStore(s => s.profile ? s.user?.id : null);
+    const { query, params, search, editSearch: setSearch, change, onPage } = useListing(`/saved-jobs/${accountId}`, accountId, "saved");
+    const filteredJobs = query.data?.jobs ?? [];
+    const stats = query.data?.stats ?? {};
+    const filter = params.get("filter") || "All";
+    const setFilter = value => change("filter", value === "All" ? "" : value);
 
-    const [savedJobs, setSavedJobs] =
-        useState([]);
-
-    const [loading, setLoading] =
-        useState(true);
-
-    const [search, setSearch] =
-        useState("");
-
-    const [filter, setFilter] =
-        useState("All");
-
-    const accountId = profile?.user_student_id;
-    useEffect(() => {
-        if (!accountId) return;
-        let active = true;
-        async function load() {
-            try {
-                const data = await getSavedJobs(accountId);
-                if (!active) return;
-                setSavedJobs(
-                    data.jobs || []
-                );
-            } catch {
-                if (active) toast.error("Unable to load saved jobs.");
-            } finally {
-                if (active) setLoading(false);
-            }
-        }
-        load();
-        return () => { active = false; };
-    }, [accountId]);
+    if (query.isLoading) return <p role="status">Loading…</p>;
+    if (query.isError) return <p role="alert">Unable to load results. <button onClick={() => query.refetch()}>Retry</button></p>;
 
     const handleRemove =
         async (jobId) => {
@@ -56,17 +27,8 @@ const SavedJobs = () => {
             try {
 
                 await removeSavedJob(
-                    profile.user_student_id,
+                    accountId,
                     jobId
-                );
-
-                setSavedJobs(
-                    (prev) =>
-                        prev.filter(
-                            (job) =>
-                                job.id !==
-                                jobId
-                        )
                 );
 
             } catch {
@@ -74,41 +36,6 @@ const SavedJobs = () => {
             }
 
         };
-
-    const filteredJobs =
-        savedJobs.filter(
-            (job) => {
-
-                const matchesSearch =
-                    job.role
-                        ?.toLowerCase()
-                        .includes(
-                            search.toLowerCase()
-                        );
-
-                const matchesFilter =
-                    filter === "All" ||
-                    job.work_mode === filter ||
-                    job.job_type === filter;
-
-                return (
-                    matchesSearch &&
-                    matchesFilter
-                );
-
-            }
-        );
-
-    if (loading && accountId) {
-        return (
-            <div className="jobs-loader">
-                <Riple
-                    color="#35b0a7"
-                    size="large"
-                />
-            </div>
-        );
-    }
 
     return (
         <div className="saved-jobs-page">
@@ -131,7 +58,7 @@ const SavedJobs = () => {
 
                     <div className="stat-card">
                         <h2>
-                            {savedJobs.length}
+                            {stats.total ?? 0}
                         </h2>
                         <p>
                             Saved Jobs
@@ -182,6 +109,7 @@ const SavedJobs = () => {
 
                 </div>
 
+                <Pagination pagination={query.data?.pagination} onPage={onPage} />
                 {filteredJobs.length === 0 ? (
 
                     <div className="empty-state">

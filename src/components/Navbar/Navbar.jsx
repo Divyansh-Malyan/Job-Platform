@@ -6,14 +6,14 @@ import useUserStore from "../../store/userStore";
 
 import toast from "react-hot-toast";
 import { IoIosNotifications } from "react-icons/io";
-import { getNotifications }
-  from "../../api/notificationApi";
+import { useQuery } from "@tanstack/react-query";
+import { read } from "../../api/queries";
 import { FaBars, FaTimes } from "react-icons/fa";
 import { useLocation } from "react-router-dom";
 
 const Navbar = () => {
 
-  const [notificationCount, setNotificationCount] = useState(0);
+
   const location = useLocation();
   const user = useUserStore((state) => state.user);
   const profile = useUserStore((state) => state.profile);
@@ -70,16 +70,12 @@ const Navbar = () => {
 
   };
 
-  useEffect(() => {
-
-    let active = true;
-    if (registeredId) {
-      getNotifications(registeredId).then(data => {
-        if (active) setNotificationCount(data.notifications.filter(n => !n.is_read).length);
-      }).catch(() => { if (active) setNotificationCount(0); });
-    }
-    return () => { active = false; };
-  }, [registeredId]);
+  const unread = useQuery({
+    queryKey: ["account", registeredId, "unread"],
+    queryFn: ({ signal }) => read(`/notifications/${registeredId}?summary=unread`, signal),
+    enabled: Boolean(registeredId), staleTime: 30_000,
+  });
+  const notificationCount = unread.data?.unread ?? 0;
 
   const [menuPath, setMenuPath] = useState(location.pathname);
   if (menuPath !== location.pathname) {

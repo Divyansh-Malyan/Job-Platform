@@ -1,41 +1,35 @@
-import React, { useEffect, useState } from 'react'
+import React, { lazy, Suspense, useEffect, useState } from 'react'
 import { completeRegistration } from "./utils/Auth_Client";
 import ScrollToTop from "./components/ScrollToTop";
-import LoginPage from './pages/LoginPage/LoginPage';
-import SignUp from './pages/SignUp/SignUp';
-import Student from './pages/Student/Student';
-import AboutUs from './pages/AboutUs/AboutUs';
-import Contact from './pages/ContactUs/ContactUs';
-import RecruiterPost from './pages/RecruiterPost/RecruiterPost';
-import JobDetail from './pages/JobDetail/Jobdetail';
 import { BrowserRouter, Routes, Route, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import MainLayout from './components/MainLayout';
 import Home from './pages/HomePage/HomePage';
 import HomeLayout from './components/HomeLayout';
-import JobsPage from './pages/JobsPage/JobPage'
 import { Toaster } from "react-hot-toast";
 import useUserStore from "./store/userStore";
-import EditProfile from "./pages/EditProfile/EditProfile";
-import MyApplications from './pages/MyApplication/MyApplication';
-import RecruiterDashboard from './pages/RecruiterDashboard/RecruiterDashboard';
-import ManageJobs from "./pages/ManageJobs/ManageJobs";
-import ViewApplicants from "./pages/ViewApplicants/ViewApplicants";
-import SavedJobs from "./pages/SavedJob/SavedJob";
-import StudentView from "./pages/StudentView/StudentView";
-import EditJob from "./pages/EditJob/EditJob"
-import Notifications from "./pages/Notification/Notification";
-import Settings from "./pages/Setting/Setting";
-import ForgotPassword
-  from "./pages/ForgotPassword/ForgotPassword";
-import ResetPassword
-  from "./pages/ResetPassword/ResetPassword";
-import RecruiterProfile
-  from "./pages/RecruiterProfile/RecruiterProfile";
 
-import EditRecruiterCompany
-  from "./pages/EditRecruiterCompany/EditRecruiterCompany";
-
-
+const LoginPage = lazy(() => import("./pages/LoginPage/LoginPage"));
+const SignUp = lazy(() => import("./pages/SignUp/SignUp"));
+const Student = lazy(() => import("./pages/Student/Student"));
+const AboutUs = lazy(() => import("./pages/AboutUs/AboutUs"));
+const Contact = lazy(() => import("./pages/ContactUs/ContactUs"));
+const RecruiterPost = lazy(() => import("./pages/RecruiterPost/RecruiterPost"));
+const JobDetail = lazy(() => import("./pages/JobDetail/Jobdetail"));
+const JobsPage = lazy(() => import("./pages/JobsPage/JobPage"));
+const EditProfile = lazy(() => import("./pages/EditProfile/EditProfile"));
+const MyApplications = lazy(() => import("./pages/MyApplication/MyApplication"));
+const RecruiterDashboard = lazy(() => import("./pages/RecruiterDashboard/RecruiterDashboard"));
+const ManageJobs = lazy(() => import("./pages/ManageJobs/ManageJobs"));
+const ViewApplicants = lazy(() => import("./pages/ViewApplicants/ViewApplicants"));
+const SavedJobs = lazy(() => import("./pages/SavedJob/SavedJob"));
+const StudentView = lazy(() => import("./pages/StudentView/StudentView"));
+const EditJob = lazy(() => import("./pages/EditJob/EditJob"));
+const Notifications = lazy(() => import("./pages/Notification/Notification"));
+const Settings = lazy(() => import("./pages/Setting/Setting"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword/ResetPassword"));
+const RecruiterProfile = lazy(() => import("./pages/RecruiterProfile/RecruiterProfile"));
+const EditRecruiterCompany = lazy(() => import("./pages/EditRecruiterCompany/EditRecruiterCompany"));
 
 function GoogleReturn() {
   const navigate = useNavigate();
@@ -102,10 +96,11 @@ const AccountRoutes = () => {
 
         <ScrollToTop />
 
+        <Suspense fallback={<p role="status">Loading page…</p>}>
         <Routes>
           {/* With navbar */}
 
-          <Route element={<HomeLayout key={user?.id || "guest"} />}>
+          <Route element={<HomeLayout />}>
             <Route path="/" element={<Home />} />
           </Route>
 
@@ -159,6 +154,7 @@ const AccountRoutes = () => {
             element={<ResetPassword />}
           />
         </Routes>
+        </Suspense>
 
     </>
   )

@@ -1,100 +1,26 @@
+import { useListing } from "../../components/useListing";
+import Pagination from "../../components/Pagination";
+import useUserStore from "../../store/userStore";
 import toast from "react-hot-toast";
 import { protectedResume } from "../../utils/uploadFiles";
-import React, { useEffect, useState } from "react";
 import "./ViewApplicants.css";
 import { useNavigate, useParams } from "react-router-dom";
-import { getApplicantsByJob } from "../../api/jobApi";
 import { updateApplicationStatus } from "../../api/applicationApi";
-import { Riple } from "react-loading-indicators";
 
 const ViewApplicants = () => {
     const navigate = useNavigate();
     const { jobId } = useParams();
 
-    const [search, setSearch] = useState("");
-    const [statusFilter, setStatusFilter] = useState("All");
-    const [applicants, setApplicants] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const accountId = useUserStore(s => s.profile ? s.user?.id : null);
+    const { query, params, search, editSearch: setSearch, change, onPage } = useListing(`/jobs/job/${jobId}`, accountId, "applicants");
+    const filteredApplicants = query.data?.applicants ?? [];
+    const stats = query.data?.stats ?? {};
+    const statusFilter = params.get("filter") || "All";
+    const setStatusFilter = value => change("filter", value === "All" ? "" : value);
+    const { total: totalApplicants = 0, pending: pendingApplicants = 0, shortlisted: shortlistedApplicants = 0, accepted: acceptedApplicants = 0 } = stats;
 
-    const [revision, refresh] = useState(0);
-    useEffect(() => {
-        if (!jobId) return;
-        let active = true;
-        async function load() {
-            try {
-                const data = await getApplicantsByJob(jobId);
-                if (!active) return;
-                setApplicants(
-                    data.applicants || []
-                );
-            } catch {
-                if (active) toast.error("Unable to load applicants.");
-            } finally {
-                if (active) setLoading(false);
-            }
-        }
-        load();
-        return () => { active = false; };
-    }, [jobId, revision]);
-
-    const totalApplicants =
-        applicants.length;
-
-    const pendingApplicants =
-        applicants.filter(
-            (app) =>
-                app.status?.toLowerCase() ===
-                "pending"
-        ).length;
-
-    const shortlistedApplicants =
-        applicants.filter(
-            (app) =>
-                app.status?.toLowerCase() ===
-                "shortlisted"
-        ).length;
-
-    const acceptedApplicants =
-        applicants.filter(
-            (app) =>
-                app.status?.toLowerCase() ===
-                "accepted"
-        ).length;
-
-    const filteredApplicants =
-        applicants.filter(
-            (applicant) => {
-
-                const matchesSearch =
-                    applicant.name
-                        ?.toLowerCase()
-                        .includes(
-                            search.toLowerCase()
-                        );
-
-                const matchesStatus =
-                    statusFilter === "All" ||
-                    applicant.status
-                        ?.toLowerCase() ===
-                    statusFilter.toLowerCase();
-
-                return (
-                    matchesSearch &&
-                    matchesStatus
-                );
-            }
-        );
-
-    if (loading) {
-        return (
-            <div className="jobs-loader">
-                <Riple
-                    color="#35b0a7"
-                    size="large"
-                />
-            </div>
-        );
-    }
+    if (query.isLoading) return <p role="status">Loading…</p>;
+    if (query.isError) return <p role="alert">Unable to load results. <button onClick={() => query.refetch()}>Retry</button></p>;
 
     const handleAccept = async (
         applicationId
@@ -106,8 +32,6 @@ const ViewApplicants = () => {
                 applicationId,
                 "Accepted"
             );
-
-            refresh(value => value + 1);
 
         } catch {
             toast.error("Unable to complete the request.");
@@ -126,8 +50,6 @@ const ViewApplicants = () => {
                 "Rejected"
             );
 
-            refresh(value => value + 1);
-
         } catch {
             toast.error("Unable to complete the request.");
         }
@@ -144,8 +66,6 @@ const ViewApplicants = () => {
                 applicationId,
                 "Shortlisted"
             );
-
-            refresh(value => value + 1);
 
         } catch {
             toast.error("Unable to complete the request.");
@@ -254,6 +174,7 @@ const ViewApplicants = () => {
 
                 {/* Applicants */}
 
+                <Pagination pagination={query.data?.pagination} onPage={onPage} />
                 {filteredApplicants.length === 0 ? (
 
                     <div className="empty-state">
@@ -353,7 +274,6 @@ const ViewApplicants = () => {
                                         >
                                             View Profile
                                         </button>
-
 
                                         {protectedResume(applicant.resume_url) && (
                                             <a

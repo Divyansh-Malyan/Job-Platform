@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import "./RecruiterDashboard.css";
 import useUserStore from "../../store/userStore";
-import { getRecruiterDashboard } from "../../api/dashboardApi";
+import { read } from "../../api/queries";
 import { useNavigate } from "react-router-dom";
 import { Riple } from "react-loading-indicators";
 
@@ -9,33 +9,12 @@ const RecruiterDashboard = () => {
 
   const navigate = useNavigate();
 
-  const user = useUserStore(
-    (state) => state.user
-  );
-
-  const [dashboardData, setDashboardData] =
-    useState(null);
-
-  const [loading, setLoading] =
-    useState(true);
-
-  const userId = user?.id;
-  useEffect(() => {
-    if (!userId) return;
-    let active = true;
-    async function loadDashboard() {
-      try {
-        const data = await getRecruiterDashboard(userId);
-        if (active) setDashboardData(data);
-      } catch {
-        if (active) setDashboardData(null);
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    loadDashboard();
-    return () => { active = false; };
-  }, [userId]);
+  const userId = useUserStore(s => s.user?.id);
+  const { data: dashboardData, isPending: loading, isError, refetch } = useQuery({
+    queryKey: ["account", userId, "dashboard"],
+    queryFn: ({ signal }) => read(`/dashboard/${userId}`, signal), enabled: Boolean(userId),
+  });
+  if (isError) return <p role="alert">Unable to load dashboard. <button onClick={() => refetch()}>Retry</button></p>;
 
   if (loading && userId) {
     return (

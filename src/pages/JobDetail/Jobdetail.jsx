@@ -1,17 +1,18 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import axios from "axios";
+import { useQuery } from "@tanstack/react-query";
+import { read } from "../../api/queries";
 import "./Jobdetail.css";
 import { applyJob, checkApplied } from "../../api/applicationApi";
 import useUserStore from "../../store/userStore";
 import { useNavigate } from "react-router-dom";
 import { saveJob, removeSavedJob, checkSavedJob } from "../../api/savedJobApi";
 import { Clock3, Wallet, MapPin, Bookmark, CircleCheck, } from "lucide-react";
-import { API_URL } from "../../api/config";
+
 import { Riple } from "react-loading-indicators";
 
 
-const JOB_API = `${API_URL}/jobs`;
+
 
 const JobDetail = () => {
   const profile = useUserStore(s => s.profile);
@@ -28,14 +29,19 @@ const JobDetail = () => {
 };
 
 const JobContent = () => {
-  const [loading, setLoading] = useState(true);
+
   const user = useUserStore((state) => state.user);
   const profile = useUserStore((state) => state.profile);
   const { id } = useParams();
-  const [job, setJob] = useState(null);
+  const detail = useQuery({
+    queryKey: ["account", user?.id ?? null, "job", id],
+    queryFn: ({ signal }) => read(`/jobs/${id}?related=1`, signal),
+  });
+  const job = detail.data?.job;
+  const relatedJobs = detail.data?.relatedJobs ?? [];
   const [applied, setApplied] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [relatedJobs, setRelatedJobs] = useState([]);
+
 
   const navigate = useNavigate();
   useEffect(() => {
@@ -63,90 +69,6 @@ const JobContent = () => {
     checkUserApplication();
 
   }, [job, profile]);
-
-  useEffect(() => {
-
-    const fetchJob = async () => {
-
-      try {
-
-
-
-        const response = await axios.get(
-          `${JOB_API}/${id}`
-        );
-
-        const currentJob = response.data.job;
-
-        setJob(currentJob);
-
-        const jobsResponse = await axios.get(
-          `${JOB_API}`
-        );
-
-        const filteredJobs = jobsResponse.data.jobs
-          .filter((j) => {
-
-            if (j.id === currentJob.id) {
-              return false;
-            }
-
-            const sameJobType =
-              j.job_type?.toLowerCase().trim() ===
-              currentJob.job_type?.toLowerCase().trim();
-
-            const sameLocation =
-              j.location_job?.toLowerCase().trim() ===
-              currentJob.location_job?.toLowerCase().trim();
-
-            const roleKeyword =
-              currentJob.role
-                ?.toLowerCase()
-                .split(" ")[0];
-
-            const similarRole =
-              j.role
-                ?.toLowerCase()
-                .includes(roleKeyword);
-
-            return (
-              sameJobType ||
-              sameLocation ||
-              similarRole
-            );
-
-          });
-
-        if (filteredJobs.length > 0) {
-
-          setRelatedJobs(
-            filteredJobs.slice(0, 3)
-          );
-
-        } else {
-
-          const fallbackJobs = jobsResponse.data.jobs
-            .filter((j) => j.id !== currentJob.id)
-            .slice(0, 2);
-
-          setRelatedJobs(fallbackJobs);
-
-        }
-
-      } catch (error) {
-
-        console.error(error);
-
-      } finally {
-
-        setLoading(false);
-
-      }
-    };
-
-    fetchJob();
-
-  }, [id]);
 
   useEffect(() => {
 
@@ -293,7 +215,8 @@ const JobContent = () => {
     return "Just now";
   };
 
-  if (loading) {
+  if (detail.isError && detail.error.response?.status !== 404) return <p role="alert">Unable to load job. <button onClick={() => detail.refetch()}>Retry</button></p>;
+  if (detail.isPending) {
     return (
       <div className="jobs-loader">
         <Riple

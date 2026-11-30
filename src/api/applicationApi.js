@@ -1,3 +1,4 @@
+import { invalidateListings } from "./queries";
 import axios from "axios";
 import { API_URL } from "./config";
 
@@ -15,6 +16,7 @@ export const applyJob = async (
     }
   );
 
+  invalidateListings("applicants", "recruiterJobs", "dashboard", "notifications", "unread");
   return response.data;
 };
 
@@ -41,6 +43,7 @@ export const updateApplicationStatus = async (
     { status }
   );
 
+  invalidateListings("applicants", "recruiterJobs", "dashboard", "notifications", "unread");
   return response.data;
 
 };

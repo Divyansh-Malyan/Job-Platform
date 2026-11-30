@@ -28,7 +28,7 @@ const RecruiterPost = () => {
   const [formData, setFormData] =
     useState(initialFormData);
 
-  const { user } = useUserStore();
+  const user = useUserStore(state => state.user);
   const navigate = useNavigate();
 
   const handleChange = (e) => {

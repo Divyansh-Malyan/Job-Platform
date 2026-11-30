@@ -1,175 +1,26 @@
-import React, { useEffect, useState } from "react";
 import "./JobPage.css";
 import Instagram from "../../assets/insta.svg";
 import Tesla from "../../assets/tesla.svg";
 import McDonalds from "../../assets/Mcdi.svg";
 import Apple from "../../assets/Apple.svg";
-import { getJobs } from "../../api/jobApi";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { API_URL } from "../../api/config";
-import { Riple } from "react-loading-indicators";
-
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import { read } from "../../api/queries";
+import { useListing } from "../../components/useListing";
+import Pagination from "../../components/Pagination";
+import JobSkeletons from "../../components/JobSkeletons";
 
 const JobPage = () => {
   const navigate = useNavigate();
-
-  const [searchParams] = useSearchParams();
-  const urlSearch = searchParams.get("search") || "";
-  const [jobs, setJobs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  // const [locationFilter, setLocationFilter] = useState("");
-  const [jobTypes, setJobTypes] = useState([]);
-  const [experienceLevels, setExperienceLevels] = useState([]);
-  const [searchTerm, setSearchTerm] = useState(urlSearch);
-  const [selectedLocation, setSelectedLocation] = useState("");
-  const [sortBy, setSortBy] = useState("latest");
-
-  useEffect(() => {
-
-    setSearchTerm(urlSearch);
-
-  }, [urlSearch]);
-
-  useEffect(() => {
-
-    const fetchJobs = async () => {
-      try {
-        console.log("API_URL =", API_URL);
-
-        const data = await getJobs();
-
-        console.log("Jobs API Response =", data);
-
-        setJobs(data.jobs);
-
-      } catch (error) {
-        console.error("Jobs Error:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchJobs();
-
-  }, []);
-
-
-
-  const handleJobTypeChange = (type) => {
-    setJobTypes((prev) =>
-      prev.includes(type)
-        ? prev.filter((t) => t !== type)
-        : [...prev, type]
-    );
-  };
-
-  const handleExperienceChange = (level) => {
-    setExperienceLevels((prev) =>
-      prev.includes(level)
-        ? prev.filter((e) => e !== level)
-        : [...prev, level]
-    );
-  };
-
-  const filteredJobs = [...jobs]
-    .filter((job) => {
-
-      const query =
-        searchTerm.toLowerCase().trim();
-        
-        const matchesSearch =
-        !query ||
-        job.role?.toLowerCase().includes(query) ||
-        job.company_name?.toLowerCase().includes(query) ||
-        job.skills_required?.toLowerCase().includes(query) ||
-        job.location_job?.toLowerCase().includes(query) ||
-        job.description_job?.toLowerCase().includes(query);
-
-      const matchesLocation =
-        !selectedLocation ||
-        job.location_job
-          ?.toLowerCase()
-          .trim() ===
-        selectedLocation
-          .toLowerCase()
-          .trim();
-
-      const matchesJobType =
-        jobTypes.length === 0 ||
-        jobTypes.includes(job.job_type);
-
-      const matchesExperience =
-        experienceLevels.length === 0 ||
-        experienceLevels.includes(job.exp_required);
-
-      return (
-        matchesSearch &&
-        matchesLocation &&
-        matchesJobType &&
-        matchesExperience
-      );
-
-    })
-    .sort((a, b) => {
-
-      switch (sortBy) {
-
-        case "latest":
-          return (
-            new Date(b.created_at) -
-            new Date(a.created_at)
-          );
-
-        case "oldest":
-          return (
-            new Date(a.created_at) -
-            new Date(b.created_at)
-          );
-
-        case "company":
-          return (a.company_name || "")
-            .toLowerCase()
-            .localeCompare(
-              (b.company_name || "").toLowerCase()
-            );
-
-        case "salary-high":
-          return (
-            parseInt(
-              String(b.salary).replace(/\D/g, "")
-            ) -
-            parseInt(
-              String(a.salary).replace(/\D/g, "")
-            )
-          );
-
-        case "salary-low":
-          return (
-            parseInt(
-              String(a.salary).replace(/\D/g, "")
-            ) -
-            parseInt(
-              String(b.salary).replace(/\D/g, "")
-            )
-          );
-
-        default:
-          return 0;
-
-      }
-
-    });
-
-  if (loading) {
-    return (
-      <div className="jobs-loader">
-        <Riple
-          color="#35b0a7"
-          size="large"
-        />
-      </div>
-    );
-  }
+  const { query, params, search: searchTerm, editSearch: setSearchTerm, change, onPage } = useListing("/jobs");
+  const locations = useQuery({ queryKey: ["jobs", "locations"], staleTime: 300_000,
+    queryFn: ({ signal }) => read("/jobs/locations", signal) });
+  const jobTypes = params.getAll("jobType");
+  const experienceLevels = params.getAll("experience");
+  const toggle = (key, values, item) => change(key, values.includes(item)
+    ? values.filter(value => value !== item) : [...values, item].sort());
+  const filteredJobs = query.data?.jobs ?? [];
+  const pagination = query.data?.pagination;
 
   return (
     <div className="jobs-page">
@@ -201,16 +52,16 @@ const JobPage = () => {
             <h4>Location</h4>
 
             <select
-              value={selectedLocation}
+              value={params.get("location") || ""}
               onChange={(e) =>
-                setSelectedLocation(e.target.value)
+                change("location", e.target.value)
               }
             >
               <option value="">
                 All Cities
               </option>
 
-              {[...new Set(jobs.map(job => job.location_job))]
+              {(locations.data?.locations ?? [])
                 .map(city => (
                   <option key={city} value={city}>
                     {city}
@@ -227,7 +78,7 @@ const JobPage = () => {
                 type="checkbox"
                 checked={jobTypes.includes("Full Time")}
                 onChange={() =>
-                  handleJobTypeChange("Full Time")
+                  toggle("jobType", jobTypes, "Full Time")
                 }
               />
               Full Time
@@ -237,7 +88,7 @@ const JobPage = () => {
                 type="checkbox"
                 checked={jobTypes.includes("Part Time")}
                 onChange={() =>
-                  handleJobTypeChange("Part Time")
+                  toggle("jobType", jobTypes, "Part Time")
                 }
               />
               Part Time
@@ -247,7 +98,7 @@ const JobPage = () => {
                 type="checkbox"
                 checked={jobTypes.includes("Internship")}
                 onChange={() =>
-                  handleJobTypeChange("Internship")
+                  toggle("jobType", jobTypes, "Internship")
                 }
               />
               Internship
@@ -257,7 +108,7 @@ const JobPage = () => {
                 type="checkbox"
                 checked={jobTypes.includes("Freelance")}
                 onChange={() =>
-                  handleJobTypeChange("Freelance")
+                  toggle("jobType", jobTypes, "Freelance")
                 }
               />
               Freelance
@@ -272,7 +123,7 @@ const JobPage = () => {
                 type="checkbox"
                 checked={experienceLevels.includes("Fresher")}
                 onChange={() =>
-                  handleExperienceChange("Fresher")
+                  toggle("experience", experienceLevels, "Fresher")
                 }
               />
               Fresher
@@ -282,7 +133,7 @@ const JobPage = () => {
                 type="checkbox"
                 checked={experienceLevels.includes("Intermediate")}
                 onChange={() =>
-                  handleExperienceChange("Intermediate")
+                  toggle("experience", experienceLevels, "Intermediate")
                 }
               />
               Intermediate
@@ -292,7 +143,7 @@ const JobPage = () => {
                 type="checkbox"
                 checked={experienceLevels.includes("Expert")}
                 onChange={() =>
-                  handleExperienceChange("Expert")
+                  toggle("experience", experienceLevels, "Expert")
                 }
               />
               Expert
@@ -307,14 +158,14 @@ const JobPage = () => {
           <div className="jobs-topbar">
 
             <p>
-              Showing {filteredJobs.length} jobs
+              {pagination && `Showing ${filteredJobs.length} of ${pagination.totalRecords} jobs`}
             </p>
 
             <select
               className="sort-select"
-              value={sortBy}
+              value={params.get("sort") || "latest"}
               onChange={(e) =>
-                setSortBy(e.target.value)
+                change("sort", e.target.value)
               }
             >
               <option value="latest">
@@ -340,11 +191,11 @@ const JobPage = () => {
 
           </div>
 
-          {/* JOBS */}
+          {locations.isError && <button onClick={() => locations.refetch()}>Retry locations</button>}
 
           <div className="jobs-list">
 
-            {filteredJobs.length === 0 ? (
+            {query.isPending ? <JobSkeletons /> : query.isError ? <p role="alert">Unable to load jobs. <button onClick={() => query.refetch()}>Retry</button></p> : filteredJobs.length === 0 ? (
 
               <div className="no-jobs">
                 <h2>No jobs found</h2>
@@ -367,7 +218,7 @@ const JobPage = () => {
 
                     <div className="job-info">
 
-                      <img
+                      <img loading="lazy"
                         src={
                           job.logo_url ||
                           "https://cdn-icons-png.flaticon.com/512/5969/5969120.png"
@@ -418,7 +269,7 @@ const JobPage = () => {
             )}
 
           </div>
-
+          <Pagination pagination={pagination} onPage={onPage} />
         </div>
 
       </section>
@@ -441,7 +292,7 @@ const JobPage = () => {
           <div className="company-card">
 
             <div className="company-icon">
-              <img
+              <img loading="lazy"
                 src={Instagram}
                 alt="Instagram"
               />
@@ -462,7 +313,7 @@ const JobPage = () => {
           <div className="company-card">
 
             <div className="company-icon">
-              <img
+              <img loading="lazy"
                 src={Tesla}
                 alt="Tesla"
               />
@@ -483,7 +334,7 @@ const JobPage = () => {
           <div className="company-card">
 
             <div className="company-icon">
-              <img
+              <img loading="lazy"
                 src={McDonalds}
                 alt="McDonalds"
               />
@@ -504,7 +355,7 @@ const JobPage = () => {
           <div className="company-card">
 
             <div className="company-icon">
-              <img
+              <img loading="lazy"
                 src={Apple}
                 alt="Apple"
               />

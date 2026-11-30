@@ -1,3 +1,4 @@
+import { invalidateListings } from "./queries";
 import axios from "axios";
 import { API_URL } from "./config";
 
@@ -13,5 +14,6 @@ async (
       data
     );
 
+  invalidateListings("jobs", "job", "recruiterJobs", "saved");
   return response.data;
 };

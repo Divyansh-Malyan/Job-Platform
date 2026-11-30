@@ -1,89 +1,37 @@
-import React, { useState, useEffect } from "react";
+import { useListing } from "../../components/useListing";
+import Pagination from "../../components/Pagination";
 import "./Notification.css";
 import toast from "react-hot-toast";
 
 import useUserStore from "../../store/userStore";
 
 import {
-    getNotifications,
     markAllRead
 } from "../../api/notificationApi";
 
 const Notifications = () => {
-    const userId = useUserStore(s => s.profile ? s.user?.id : null);
-    const [notifications, setNotifications] = useState([]);
-    const [revision, setRevision] = useState(0);
-    const [activeFilter, setActiveFilter] = useState("All");
-    const [search, setSearch] = useState("");
+    const accountId = useUserStore(s => s.profile ? s.user?.id : null);
+    const { query, params, search, editSearch: setSearch, change, onPage } = useListing(`/notifications/${accountId}`, accountId, "notifications");
+    const filteredNotifications = query.data?.notifications ?? [];
+    const stats = query.data?.stats ?? {};
+    const activeFilter = params.get("filter") || "All";
+    const setActiveFilter = value => change("filter", value === "All" ? "" : value);
+    const { total: totalNotifications = 0, unread: unreadNotifications = 0 } = stats;
+    const applicationNotifications = totalNotifications;
+    const jobNotifications = 0;
 
-    useEffect(() => {
-        let active = true;
-        if (userId) {
-            getNotifications(userId).then(data => {
-                if (active) setNotifications(data.notifications || []);
-            }).catch(() => { if (active) setNotifications([]); });
-        }
-        return () => { active = false; };
-    }, [userId, revision]);
+    if (query.isLoading) return <p role="status">Loading…</p>;
+    if (query.isError) return <p role="alert">Unable to load results. <button onClick={() => query.refetch()}>Retry</button></p>;
 
     const handleMarkAllRead = async () => {
-        if (!userId) return;
+        if (!accountId) return;
         try {
-            await markAllRead(userId);
-            setRevision(value => value + 1);
+            await markAllRead(accountId);
+
         } catch {
             toast.error("Failed to mark notifications as read");
         }
     };
-
-    const totalNotifications =
-        notifications.length;
-
-    const unreadNotifications =
-        notifications.filter(
-            (notification) =>
-                !notification.is_read
-        ).length;
-
-    const applicationNotifications =
-        notifications.length;
-
-    const jobNotifications = 0;
-
-    const filteredNotifications =
-        notifications.filter(
-            (notification) => {
-
-                const matchesSearch =
-
-                    notification.title
-                        ?.toLowerCase()
-                        .includes(
-                            search.toLowerCase()
-                        )
-
-                    ||
-
-                    notification.message
-                        ?.toLowerCase()
-                        .includes(
-                            search.toLowerCase()
-                        );
-
-                if (!matchesSearch)
-                    return false;
-
-                if (
-                    activeFilter ===
-                    "Unread"
-                ) {
-                    return !notification.is_read;
-                }
-
-                return true;
-            }
-        );
-
 
     return (
 
@@ -187,7 +135,7 @@ const Notifications = () => {
                     </div>
 
                     <button
-                        className="mark-read-btn" disabled={!userId}
+                        className="mark-read-btn" disabled={!accountId}
                         onClick={
                             handleMarkAllRead
                         }
@@ -197,6 +145,7 @@ const Notifications = () => {
 
                 </section>
 
+                <Pagination pagination={query.data?.pagination} onPage={onPage} />
                 {filteredNotifications.length === 0 ? (
 
                     <div className="empty-state">

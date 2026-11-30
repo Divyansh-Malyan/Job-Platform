@@ -9,9 +9,9 @@ function failure(error, fallback) {
 }
 
 export async function sessionUser({ renew = false, signal } = {}) {
-  let { data } = await axios.get(`${authUrl}/get-session`, { signal });
+  let { data } = await axios.get(`${authUrl}/get-session`, { signal, timeout: 25_000 });
   if (renew && data?.needsRefresh) {
-    ({ data } = await axios.post(`${authUrl}/get-session`, {}, { signal }));
+    ({ data } = await axios.post(`${authUrl}/get-session`, {}, { signal, timeout: 25_000 }));
   }
   if (data === null || data === "") return null;
   if (!data?.user?.id) throw new Error("Invalid session response");
@@ -21,7 +21,7 @@ export async function sessionUser({ renew = false, signal } = {}) {
 export async function currentAccount(signal) {
   const user = await sessionUser({ renew: true, signal });
   if (!user) return null;
-  const { data } = await axios.get(`${API_URL}/users/me`, { signal });
+  const { data } = await axios.get(`${API_URL}/users/me`, { signal, timeout: 25_000 });
   if (!data?.success || data.user?.id !== user.id ||
       typeof data.registrationCompleted !== "boolean" ||
       (data.registrationCompleted && !data.profile?.role)) {

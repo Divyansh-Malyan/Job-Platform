@@ -1,16 +1,6 @@
+import { invalidateListings } from "./queries";
 import axios from "axios";
 import { API_URL } from "./config";
-
-export const getNotifications =
-  async (userId) => {
-
-    const response =
-      await axios.get(
-        `${API_URL}/notifications/${userId}`
-      );
-
-    return response.data;
-  };
 
 export const markAllRead =
   async (userId) => {
@@ -20,5 +10,6 @@ export const markAllRead =
         `${API_URL}/notifications/read-all/${userId}`
       );
 
+    invalidateListings("notifications", "unread");
     return response.data;
   };

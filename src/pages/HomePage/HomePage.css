@@ -24,7 +24,7 @@
 
     background:
       linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)),
-      url("../../assets/HomeBG.jpg");
+      url("../../assets/HomeBG.webp");
 
     background-size: cover;
     background-position: center;
@@ -683,7 +683,7 @@
 
   background:
     linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)),
-    url("../../assets/Team.jpg");
+    url("../../assets/Team.webp");
 
   background-size: cover;
   background-position: center;

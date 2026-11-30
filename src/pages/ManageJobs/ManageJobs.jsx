@@ -1,86 +1,27 @@
+import { useListing } from "../../components/useListing";
+import Pagination from "../../components/Pagination";
 import toast from "react-hot-toast";
-import React, { useState } from "react";
 import "./ManageJobs.css";
 import { useNavigate } from "react-router-dom";
-import { useEffect } from "react";
-import { getRecruiterJobs, closeJob, deleteJob } from "../../api/jobApi";
+import { closeJob, deleteJob } from "../../api/jobApi";
 import useUserStore from "../../store/userStore";
-import { Riple } from "react-loading-indicators";
 
 const ManageJobs = () => {
 
     const navigate = useNavigate();
 
-    const [search, setSearch] = useState("");
+    const accountId = useUserStore(s => s.profile ? s.user?.id : null);
+    const { query, search, editSearch: setSearch, onPage } = useListing(`/jobs/recruiter/${accountId}`, accountId, "recruiterJobs");
+    const filteredJobs = query.data?.jobs ?? [];
+    const stats = query.data?.stats ?? {};
+    const { total: totalJobs = 0, active: activeJobs = 0, closed: closedJobs = 0, applicants: totalApplicants = 0 } = stats;
 
-    const [jobs, setJobs] = useState([]);
-    const [loading, setLoading] = useState(true);
-
-    const { user } = useUserStore();
-
-    const totalJobs = jobs.length;
-
-    const activeJobs = jobs.filter(
-        (job) => job.status === "Active"
-    ).length;
-
-    const closedJobs = jobs.filter(
-        (job) => job.status === "Closed"
-    ).length;
-
-    const totalApplicants = jobs.reduce(
-        (total, job) => total + Number(job.applicants || 0),
-        0
-    );
-
-    const filteredJobs = jobs.filter(
-        (job) =>
-            (job.role || "")
-                .toLowerCase()
-                .includes(search.toLowerCase())
-    );
-
-    const accountId = user?.id;
-    useEffect(() => {
-        if (!accountId) return;
-        let active = true;
-        async function load() {
-            try {
-                const data = await getRecruiterJobs(accountId);
-                if (!active) return;
-                setJobs(data.jobs || []);
-            } catch {
-                if (active) toast.error("Unable to load jobs.");
-            } finally {
-                if (active) setLoading(false);
-            }
-        }
-        load();
-        return () => { active = false; };
-    }, [accountId]);
-
-    if (loading && accountId) {
-        return (
-            <div className="jobs-loader">
-                <Riple
-                    color="#35b0a7"
-                    size="large"
-                />
-            </div>
-        );
-    }
+    if (query.isLoading) return <p role="status">Loading…</p>;
+    if (query.isError) return <p role="alert">Unable to load results. <button onClick={() => query.refetch()}>Retry</button></p>;
 
     const handleCloseJob = async (jobId) => {
         try {
             await closeJob(jobId);
-
-            setJobs((prevJobs) =>
-                prevJobs.map((job) =>
-                    job.id === jobId
-                        ? { ...job, status: "Closed" }
-                        : job
-                )
-            );
 
             toast.success("Job Closed");
 
@@ -93,17 +34,12 @@ const ManageJobs = () => {
         try {
             await deleteJob(jobId);
 
-            setJobs((prevJobs) =>
-                prevJobs.filter((job) => job.id !== jobId)
-            );
-
             toast.success("Job Deleted");
 
         } catch {
             toast.error("Failed To Delete Job");
         }
     };
-
 
     return (
         <div className="manage-jobs-page">
@@ -186,6 +122,7 @@ const ManageJobs = () => {
 
                 {/* EMPTY STATE */}
 
+                <Pagination pagination={query.data?.pagination} onPage={onPage} />
                 {filteredJobs.length === 0 ? (
 
                     <div className="empty-state">
