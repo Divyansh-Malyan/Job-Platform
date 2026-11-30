@@ -1,3 +1,4 @@
+import { useLocalToday, wasPostedToday } from "../../components/useLocalToday";
 import { useState } from "react";
 import "./JobPage.css";
 import Instagram from "../../assets/insta.svg";
@@ -21,6 +22,7 @@ function CompanyLogo({ url, name }) {
 
 const JobPage = () => {
   const navigate = useNavigate();
+  const today = useLocalToday();
   const { query, params, search: searchTerm, editSearch: setSearchTerm, change, onPage } = useListing("/jobs");
   const locations = useQuery({ queryKey: ["jobs", "locations"], staleTime: 300_000,
     queryFn: ({ signal }) => read("/jobs/locations", signal) });
@@ -217,11 +219,11 @@ const JobPage = () => {
 
                 <div className="job-card" key={job.id}>
 
-                  <div className="job-top">
-                    <span className="job-time">
-                      New
-                    </span>
-                  </div>
+                  {wasPostedToday(job.created_at, today) && (
+                    <div className="job-top">
+                      <span className="job-time" title="Posted today">New</span>
+                    </div>
+                  )}
 
                   <div className="job-middle">
 

@@ -1,3 +1,4 @@
+import { useLocalToday, wasPostedToday } from "../../components/useLocalToday";
 import { Link, useNavigate } from "react-router-dom";
 import "./HomePage.css";
 import Spotify from "../../assets/Spotify.svg";
@@ -17,6 +18,7 @@ const HomeSections = lazy(() => import("./HomeSections"));
 
 const Home = () => {
   const navigate = useNavigate();
+  const today = useLocalToday();
   const [searchTerm, setSearchTerm] = useState("");
   const recent = useQuery({
     queryKey: ["jobs", "recent"],
@@ -153,11 +155,11 @@ const Home = () => {
               key={job.id}
             >
 
-              <div className="job-top">
-                <span className="job-time">
-                  New
-                </span>
-              </div>
+              {wasPostedToday(job.created_at, today) && (
+                <div className="job-top">
+                  <span className="job-time" title="Posted today">New</span>
+                </div>
+              )}
 
               <div className="job-title-row">
 
