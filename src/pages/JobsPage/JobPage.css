@@ -86,7 +86,7 @@
 .filter-section label {
   display: flex;
   align-items: center;
-
+  gap: 10px;
   margin-bottom: 12px;
 
   color: #444;
@@ -192,6 +192,14 @@
   height: 55px;
 
   border-radius: 50%;
+}
+
+.job-info .job-logo-name {
+  flex: 0 0 55px;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .job-info h3 {

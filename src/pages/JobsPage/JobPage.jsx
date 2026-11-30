@@ -1,3 +1,4 @@
+import { useState } from "react";
 import "./JobPage.css";
 import Instagram from "../../assets/insta.svg";
 import Tesla from "../../assets/tesla.svg";
@@ -9,6 +10,14 @@ import { read } from "../../api/queries";
 import { useListing } from "../../components/useListing";
 import Pagination from "../../components/Pagination";
 import JobSkeletons from "../../components/JobSkeletons";
+
+function CompanyLogo({ url, name }) {
+  const [failed, setFailed] = useState(false);
+  if (!url?.trim() || failed) {
+    return <span className="job-logo-name" aria-hidden="true">{name || "Company"}</span>;
+  }
+  return <img className="job-logo" src={url} alt="" loading="lazy" onError={() => setFailed(true)} />;
+}
 
 const JobPage = () => {
   const navigate = useNavigate();
@@ -218,14 +227,7 @@ const JobPage = () => {
 
                     <div className="job-info">
 
-                      <img loading="lazy"
-                        src={
-                          job.logo_url ||
-                          "https://cdn-icons-png.flaticon.com/512/5969/5969120.png"
-                        }
-                        alt={job.company_name}
-                        className="job-logo"
-                      />
+                      <CompanyLogo key={job.logo_url} url={job.logo_url} name={job.company_name} />
 
                       <div>
                         <h3>{job.role}</h3>
