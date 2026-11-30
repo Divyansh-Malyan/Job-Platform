@@ -255,5 +255,141 @@ export default function HomeSections({ role }) {
         </div>
       </section>
 
+      {/* CTA BANNER */}
+      {
+        role !== "recruiter" && (
+
+          <section className="career-banner">
+
+            <div className="banner-content">
+
+              <div className="banner-left">
+
+                <h2>
+                  Create A Better <br />
+                  Future For Yourself
+                </h2>
+
+                <p>
+                  Discover top opportunities, connect with recruiters,
+                  and build a successful career with Hustler.
+                </p>
+
+                <Link
+                  to="/jobs"
+                  className="banner-btn"
+                >
+                  Search Job
+                </Link>
+
+              </div>
+
+              <div className="banner-right"></div>
+
+            </div>
+
+          </section>
+
+        )
+      }
+
+      {
+        role === "recruiter" && (
+
+          <section className="career-banner">
+
+            <div className="banner-content">
+
+              <div className="banner-left">
+
+                <h2>
+                  Find Your Next <br />
+                  Great Hire
+                </h2>
+
+                <p>
+                  Post jobs, review applicants and grow your team with Hustler.
+                </p>
+
+                <Link
+                  to="/recruiterpost"
+                  className="banner-btn"
+                >
+                  Post Job
+                </Link>
+
+              </div>
+
+              <div className="banner-right"></div>
+
+            </div>
+
+          </section>
+
+        )
+      }
+
+      {/* FOOTER */}
+      <footer className="footer">
+
+        <div className="footer-top">
+
+          <div className="footer-brand">
+            <h2>Hustler</h2>
+            <p>
+              Connecting talented students with startups and companies
+              to build the future together.
+            </p>
+          </div>
+
+          <div className="footer-links">
+            <h3>Quick Links</h3>
+
+            <Link to="/">Home</Link>
+            <Link to="/jobs">Jobs</Link>
+            <Link to="/about">About Us</Link>
+            <Link to="/contact">Contact</Link>
+          </div>
+
+          <div className="footer-links">
+            <h3>Categories</h3>
+
+            <a href="/">Development</a>
+            <a href="/">Design</a>
+            <a href="/">Marketing</a>
+            <a href="/">Finance</a>
+          </div>
+
+          <div className="footer-links">
+            <h3>Contact</h3>
+
+            <a href="mailto:hello@hustler.com">
+              hello@hustler.com
+            </a>
+
+            <a href="tel:+911234567890">
+              +91 12345 67890
+            </a>
+
+            <a href="/">
+              Rishikesh, India
+            </a>
+          </div>
+
+        </div>
+
+        <div className="footer-bottom">
+          <p>
+            © 2026 Hustler. All rights reserved.
+          </p>
+
+          <div className="footer-socials">
+            <a href="/">LinkedIn</a>
+            <a href="/">Twitter</a>
+            <a href="/">Instagram</a>
+          </div>
+        </div>
+
+      </footer>
   </>;
 }
